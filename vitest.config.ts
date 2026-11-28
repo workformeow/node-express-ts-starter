@@ -10,8 +10,6 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    env: {
-      ...requiredTestEnv,
-    },
+    env: requiredTestEnv,
   },
 })
