@@ -1,2 +1,2 @@
-export * from './sqlite'
+export * from './connection'
 export * from './models'
