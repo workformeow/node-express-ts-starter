@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { Todo } from '@/core/database/models'
 import { createTables } from '@/core/database/models'
 import { errorHandler } from '@/core/http'
-import { HttpStatus } from '@/shared/consts'
+import { ERRORS, HttpStatus } from '@/shared/consts'
 import type { AppResponse } from '@/shared/types'
 import { createTodoController } from './todo.controller'
 import { createTodoRepository } from './todo.repository'
@@ -45,7 +45,7 @@ describe('POST /todos', () => {
     const body = res.body as AppResponse<undefined>
 
     expect(res.status).toBe(HttpStatus.UNPROCESSABLE_ENTITY)
-    expect(body.message).toBe('Title is required')
+    expect(body.message).toBe(ERRORS.requiredField('Title'))
   })
 
   it('returns 409 when the title already exists', async () => {
@@ -83,7 +83,7 @@ describe('GET /todos/:id', () => {
     const body = res.body as AppResponse<undefined>
 
     expect(res.status).toBe(HttpStatus.NOT_FOUND)
-    expect(body.message).toBe('Todo not found')
+    expect(body.message).toBe(ERRORS.notFound('Todo'))
   })
 })
 
