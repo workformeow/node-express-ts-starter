@@ -1,9 +1,9 @@
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '@/app'
+import type { Todo } from '@/core/database/models'
 import { HttpStatus } from '@/shared/consts'
 import type { AppResponse } from '@/shared/types'
-import type { Todo } from './todo.entity'
 
 const app = createApp()
 const TODOS_PATH = '/todos'

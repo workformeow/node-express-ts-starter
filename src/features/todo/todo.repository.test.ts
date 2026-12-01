@@ -1,13 +1,19 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { createSqliteTodoRepository } from './todo.repository.sqlite'
-import type { NewTodo, Todo } from './todo.entity'
+import { createTables } from '@/core/database/models'
+import type { Todo } from '@/core/database/models'
+import { createTodoRepository } from './todo.repository'
+import type { NewTodo } from './todo.type'
 
-const makeRepo = () => createSqliteTodoRepository(new DatabaseSync(':memory:'))
+const makeRepo = () => {
+  const db = new DatabaseSync(':memory:')
+  createTables(db)
+  return createTodoRepository(db)
+}
 const MISSING_ID = 'missing-id'
 
-describe('createSqliteTodoRepository', () => {
+describe('createTodoRepository', () => {
   it('creates an undone todo with a UUID', async () => {
     const newTodo: NewTodo = {
       title: 'Buy milk',

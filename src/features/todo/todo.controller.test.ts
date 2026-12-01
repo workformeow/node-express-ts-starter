@@ -1,39 +1,38 @@
 import express from 'express'
+import { DatabaseSync } from 'node:sqlite'
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
+import type { Todo } from '@/core/database/models'
+import { createTables } from '@/core/database/models'
 import { errorHandler } from '@/core/http'
 import { HttpStatus } from '@/shared/consts'
 import type { AppResponse } from '@/shared/types'
 import { createTodoController } from './todo.controller'
-import { createMemoryTodoRepository } from './todo.repository.memory'
+import { createTodoRepository } from './todo.repository'
 import { createTodoRouter } from './todo.routes'
 import { createTodoService } from './todo.service'
-import type { Todo } from './todo.entity'
-import type { Express } from 'express'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
-// Wire the feature with its own repo per test, so tests never share todos
-// (the app-level router in index.ts keeps one repo for the whole process).
-const buildApp = (seed: Todo[] = []): Express => {
-  const todoService = createTodoService({ todoRepo: createMemoryTodoRepository(seed) })
+const buildApp = async (titles: string[] = []) => {
+  const db = new DatabaseSync(':memory:')
+  createTables(db)
+  const todoRepo = createTodoRepository(db)
+
+  const seeded: Todo[] = []
+  for (const title of titles) seeded.push(await todoRepo.create({ title }))
+
   const app = express()
   app.use(express.json())
-  app.use('/todos', createTodoRouter(createTodoController(todoService)))
+  app.use('/todos', createTodoRouter(createTodoController(createTodoService({ todoRepo }))))
   app.use(errorHandler)
-  return app
-}
-
-const existing: Todo = {
-  id: '11111111-1111-4111-8111-111111111111',
-  title: 'Existing',
-  done: false,
-  createdAt: new Date('2026-01-01'),
+  return { app, seeded }
 }
 
 describe('POST /todos', () => {
   it('returns 201 with the created todo and a trimmed title', async () => {
-    const res = await request(buildApp()).post('/todos').send({ title: '  Buy milk  ' })
+    const { app } = await buildApp()
+    const res = await request(app).post('/todos').send({ title: '  Buy milk  ' })
     const body = res.body as AppResponse<Todo>
 
     expect(res.status).toBe(HttpStatus.CREATED)
@@ -41,7 +40,8 @@ describe('POST /todos', () => {
   })
 
   it('returns 422 when the title is blank', async () => {
-    const res = await request(buildApp()).post('/todos').send({ title: '   ' })
+    const { app } = await buildApp()
+    const res = await request(app).post('/todos').send({ title: '   ' })
     const body = res.body as AppResponse<undefined>
 
     expect(res.status).toBe(HttpStatus.UNPROCESSABLE_ENTITY)
@@ -49,9 +49,10 @@ describe('POST /todos', () => {
   })
 
   it('returns 409 when the title already exists', async () => {
-    const res = await request(buildApp([existing]))
-      .post('/todos')
-      .send({ title: 'Existing' })
+    const { app, seeded } = await buildApp(['Existing'])
+    const existing = seeded[0]
+
+    const res = await request(app).post('/todos').send({ title: existing.title })
 
     expect(res.status).toBe(HttpStatus.CONFLICT)
   })
@@ -59,23 +60,26 @@ describe('POST /todos', () => {
 
 describe('GET /todos', () => {
   it('returns 200 with every todo', async () => {
-    const res = await request(buildApp([existing])).get('/todos')
+    const { app, seeded } = await buildApp(['Existing'])
+    const res = await request(app).get('/todos')
     const body = res.body as AppResponse<Todo[]>
 
     expect(res.status).toBe(HttpStatus.OK)
-    expect(body.data).toHaveLength(1)
+    expect(body.data).toMatchObject([{ id: seeded[0].id, title: 'Existing' }])
   })
 })
 
 describe('GET /todos/:id', () => {
   it('returns 422 when the id is not a UUID', async () => {
-    const res = await request(buildApp()).get('/todos/not-a-uuid')
+    const { app } = await buildApp()
+    const res = await request(app).get('/todos/not-a-uuid')
 
     expect(res.status).toBe(HttpStatus.UNPROCESSABLE_ENTITY)
   })
 
   it('returns 404 when the todo does not exist', async () => {
-    const res = await request(buildApp()).get(`/todos/${MISSING_ID}`)
+    const { app } = await buildApp(['Existing'])
+    const res = await request(app).get(`/todos/${MISSING_ID}`)
     const body = res.body as AppResponse<undefined>
 
     expect(res.status).toBe(HttpStatus.NOT_FOUND)
@@ -85,7 +89,10 @@ describe('GET /todos/:id', () => {
 
 describe('PATCH /todos/:id/toggle', () => {
   it('returns 200 with done flipped', async () => {
-    const res = await request(buildApp([existing])).patch(`/todos/${existing.id}/toggle`)
+    const { app, seeded } = await buildApp(['Existing'])
+    const existing = seeded[0]
+
+    const res = await request(app).patch(`/todos/${existing.id}/toggle`)
     const body = res.body as AppResponse<Todo>
 
     expect(res.status).toBe(HttpStatus.OK)
@@ -95,7 +102,8 @@ describe('PATCH /todos/:id/toggle', () => {
 
 describe('DELETE /todos/:id', () => {
   it('returns 200 and the todo is gone afterwards', async () => {
-    const app = buildApp([existing])
+    const { app, seeded } = await buildApp(['Existing'])
+    const existing = seeded[0]
 
     const res = await request(app).delete(`/todos/${existing.id}`)
     expect(res.status).toBe(HttpStatus.OK)
