@@ -1,6 +1,7 @@
 // @ts-check
 import eslint from '@eslint/js'
 import prettier from 'eslint-config-prettier'
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript'
 import importPlugin from 'eslint-plugin-import-x'
 import n from 'eslint-plugin-n'
 import unusedImports from 'eslint-plugin-unused-imports'
@@ -33,13 +34,20 @@ const NO_FEATURE_INTERNALS = {
   group: ['@/features/*/*'],
   message: 'Import another feature via its public API (@/features/<name>).',
 }
+// Matches the written path, so `@/` aliases pass (import/no-relative-parent-imports
+// judges the resolved path and flags them too)
+const NO_PARENT_RELATIVE = {
+  group: ['../*'],
+  message: 'Use the `@/` alias instead of `../`.',
+}
+const ALWAYS_BANNED = [NO_FEATURE_INTERNALS, NO_PARENT_RELATIVE]
 
 // typescript-eslint's version, because the core rule has no `allowTypeImports`
 const RESTRICTED_IMPORTS = '@typescript-eslint/no-restricted-imports'
 
 /**
  * (files, ...bans) → a config that bans those imports in those files.
- * NO_FEATURE_INTERNALS is always included: a later restricted-imports config replaces
+ * ALWAYS_BANNED is always included: a later restricted-imports config replaces
  * the earlier one instead of merging, so every layer must repeat it.
  * @param {string[]} files
  * @param {...Record<string, unknown>} bans
@@ -52,7 +60,7 @@ const restrictImports = (files, ...bans) => ({
       'error',
       {
         paths: bans.filter((ban) => 'name' in ban),
-        patterns: [NO_FEATURE_INTERNALS, ...bans.filter((ban) => 'group' in ban)],
+        patterns: [...ALWAYS_BANNED, ...bans.filter((ban) => 'group' in ban)],
       },
     ],
   },
@@ -73,6 +81,12 @@ export default defineConfig(
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     plugins: { import: importPlugin, 'unused-imports': unusedImports, n },
+    // Without these, import/no-cycle can't resolve `@/` or extensionless imports and skips
+    // `.ts` files (import-x reads only `.js` by default), so it silently does nothing
+    settings: {
+      ...importPlugin.flatConfigs.typescript.settings,
+      'import-x/resolver-next': [createTypeScriptImportResolver()],
+    },
     rules: {
       // Correctness
       eqeqeq: 'error',
@@ -107,8 +121,7 @@ export default defineConfig(
       ],
       'import/consistent-type-specifier-style': ['error', 'prefer-top-level'],
       'import/no-duplicates': 'error',
-      'import/no-cycle': 'warn',
-      'import/no-relative-parent-imports': 'error', // `../x` → use the `@/` alias
+      'import/no-cycle': 'error', // features may import each other, but only one way
       'import/order': [
         'error',
         {
@@ -126,7 +139,7 @@ export default defineConfig(
         { varsIgnorePattern: '^_', argsIgnorePattern: '^_' },
       ],
       'no-restricted-imports': 'off',
-      [RESTRICTED_IMPORTS]: ['error', { patterns: [NO_FEATURE_INTERNALS] }],
+      [RESTRICTED_IMPORTS]: ['error', { patterns: ALWAYS_BANNED }],
     },
   },
 

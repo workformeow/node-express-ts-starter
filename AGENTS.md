@@ -55,11 +55,11 @@ The "Must NOT import" column is lint-enforced: one `restrictImports(files, ...ba
 
 - **Read** any table with a `JOIN` inside your own repository (a product repo may join `categories`); no cross-feature call needed.
 - **Write** a table only through the feature that owns it. Need another feature's writes or rules → import its public API (`@/features/<name>`, e.g. `userRepo` or `userService`), never its internals (`@/features/<name>/*`).
-- Feature dependencies are one-way (e.g. `auth → user`, never back). A cycle means the shared part belongs in a third feature or in `core`.
+- Feature dependencies are one-way (e.g. `auth → user`, never back). `import/no-cycle` fails the lint on a cycle; one means the shared part belongs in a third feature or in `core`.
 
 ## 3. Conventions
 
-**Imports** — ESM. `./x` only within the same folder; anything else uses the `@/` alias (`import/no-relative-parent-imports`). Order and `import type` are enforced and auto-fixed by `npm run fix`.
+**Imports** — ESM. `./x` only within the same folder; anything else uses the `@/` alias (`../` is banned by `ALWAYS_BANNED` in `eslint.config.mjs`). Order and `import type` are enforced and auto-fixed by `npm run fix`.
 
 **Formatting** — Prettier: 2 spaces, single quotes, no semicolons, width 100, LF.
 
