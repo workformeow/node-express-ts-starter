@@ -1,4 +1,4 @@
-import type { Todo } from '@/core/database'
+import type { Todo } from '@/core/database/models'
 import { HttpStatus, SUCCESS } from '@/shared/consts'
 import { createResponse } from '@/shared/utils'
 import type { CreateTodoInput, TodoIdParams } from './todo.schema'

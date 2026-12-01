@@ -1,4 +1,4 @@
-import type { Todo } from '@/core/database'
+import type { Todo } from '@/core/database/models'
 import { ConflictError, NotFoundError } from '@/core/error'
 import { ERRORS } from '@/shared/consts'
 import type { TodoRepository } from './todo.repository'
