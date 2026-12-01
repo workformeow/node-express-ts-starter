@@ -4,18 +4,19 @@ Rules for AI assistants (and humans) working in this repo. The code is the sourc
 
 ## 1. Project
 
-REST API starter: **Node.js 26 (ESM) + Express 5 + TypeScript 6**, Zod (env + request validation), Winston (logging). Feature folders, each layered Clean Architecture style. `src/features/todo/` is the reference feature — copy its shape.
+REST API starter: **Node.js 26 (ESM) + Express 5 + TypeScript 6**, Zod (env + request validation), Winston (logging). Feature folders, each layered (routes → controller → service → repository). `src/features/todo/` is the reference feature — copy its shape.
 
-- **Ships:** an in-memory SQLite DB via Node's built-in `node:sqlite` (`core/database`), so `todo` has a real SQL adapter to copy. Data resets on restart; `CREATE TABLE IF NOT EXISTS` is fine for `:memory:`, a persistent DB needs migrations.
+- **Ships:** an in-memory SQLite DB via Node's built-in `node:sqlite` (`core/database`), so `todo` has real SQL to copy. Data resets on restart; `CREATE TABLE IF NOT EXISTS` is fine for `:memory:`, a persistent DB needs migrations.
 - **Doesn't ship (add only when a real feature needs it):** a production DB/ORM, auth, i18n message keys. `AppError`/`createResponse` take plain strings.
 
 ## 2. Layout
 
 ```
 src/
-  core/        # app-wide infrastructure, knows no feature
+  core/        # app-wide infrastructure, knows no feature logic
     config/    #   env.ts (load .env + Zod), options.ts (cors/helmet/rate-limit)
-    database/  #   node:sqlite connection, closed on shutdown
+    database/  #   node:sqlite connection (creates tables, closed on shutdown)
+      models/  #     one file per table: DDL + model type (Todo); the shared data shape
     error/     #   AppError + domain errors (no Express — services import these)
     http/      #   Express middleware: validateRequest, requestLogger, notFoundHandler, errorHandler
     logger/    #   Winston (no Express)
@@ -27,29 +28,34 @@ src/
   routes.ts    # mounts every feature router
 ```
 
-Imports flow one way: `features → core → shared`. Features never import each other's internals (only `@/features/<name>`).
+Imports flow one way: `features → core → shared`.
 
 ### Inside a feature
 
-| File                        | Role                                                       | Must NOT import                          |
-| --------------------------- | ---------------------------------------------------------- | ---------------------------------------- |
-| `todo.entity.ts`            | domain types (`Todo`, `NewTodo`, `TodoChanges`)            | Express, DB, `@/core/http`, `HttpStatus` |
-| `todo.repository.ts`        | **port**: interface the service needs from storage         | same                                     |
-| `todo.service.ts`           | business rules, throws domain errors                       | same                                     |
-| `todo.repository.sqlite.ts` | **adapter** used by the app (SQL lives only here)          | Express                                  |
-| `todo.repository.memory.ts` | adapter for service tests (a `Map`)                        | Express                                  |
-| `todo.schema.ts`            | Zod schemas grouped per route by `params`/`query`/`body`   | DB                                       |
-| `todo.controller.ts`        | Express handlers                                           | DB                                       |
-| `todo.routes.ts`            | router: `validateRequest(...)` then the handler            | DB                                       |
-| `index.ts`                  | composition root: picks the adapter, wires, exports router | —                                        |
-| `todo.e2e.test.ts`          | one journey through the real `createApp()`                 | —                                        |
+| File                 | Role                                                         | Must NOT import                          |
+| -------------------- | ------------------------------------------------------------ | ---------------------------------------- |
+| `todo.type.ts`       | shapes derived from the model (`NewTodo`, `TodoChanges`)     | Express, DB, `@/core/http`, `HttpStatus` |
+| `todo.service.ts`    | business rules, throws domain errors                         | same                                     |
+| `todo.repository.ts` | all SQL of the feature; maps rows → models                   | Express, `@/core/http`, `HttpStatus`     |
+| `todo.schema.ts`     | Zod schemas grouped per route by `params`/`query`/`body`     | DB                                       |
+| `todo.controller.ts` | Express handlers                                             | DB                                       |
+| `todo.routes.ts`     | router: `validateRequest(...)` then the handler              | DB                                       |
+| `index.ts`           | composition root: wires repo → service → controller → router | —                                        |
+| `todo.e2e.test.ts`   | one journey through the real `createApp()`                   | —                                        |
 
-The "Must NOT import" column is lint-enforced: one `restrictImports(files, ...bans)` line per layer in `eslint.config.mjs`. Don't `eslint-disable` it; move the code. `NO_DB` lists only what the starter uses — add your driver/ORM there when a project adopts one.
+The "Must NOT import" column is lint-enforced: one `restrictImports(files, ...bans)` line per layer in `eslint.config.mjs`. Don't `eslint-disable` it; move the code. "DB" = the connection and driver; models are allowed everywhere as `import type` (`allowTypeImports`). `NO_DB` lists only what the starter uses — add your driver/ORM there when a project adopts one.
 
-- **Ports** speak domain types only and never throw for "not found": reads/updates return `null`, `remove` returns `false`. The adapter translates the driver's signal (`undefined` row, `changes === 0`, …); only the **service** decides it's a `NotFoundError`.
-- **Adapters** map rows to entities (e.g. SQLite `done` 0/1 → boolean, text → `Date`) and keep the row type private. Bind values with `?`, never interpolate SQL.
-- **Factories, not classes.** `create<Feature><Role>(deps)` returns `<feature><Role>`: `createTodoService({ todoRepo })` → `todoService`. Called only in `index.ts` and tests. Methods are single verbs (`list`, `getById`, `create`, `toggle`, `remove`); use `remove`, since `delete` is a reserved word.
+- **Models live in `core/database/models/`**, not in features, because foreign keys tie tables together. One file per table: its `CREATE TABLE` and model type (`Todo`). Features derive their own shapes with `Pick`/`Partial` in `<feature>.type.ts`.
+- **Repository** is one file, no port/adapter split (swapping DB/ORM is rare). `create<Feature>Repository(db)` takes the connection so a transaction handle can be passed in; its type is `ReturnType<typeof ...>`. It maps rows to models (SQLite `done` 0/1 → boolean, text → `Date`) and keeps the row type private. Bind values with `?`, never interpolate SQL.
+- **Not found is not an error in the repository**: reads/updates return `null`, `remove` returns `false`. Only the **service** decides it's a `NotFoundError`.
+- **Factories, not classes.** `create<Feature><Role>(deps)` returns `<feature><Role>`: `createTodoService({ todoRepo })` → `todoService`. Called only in `index.ts` and tests. Methods are single verbs (`list`, `getById`, `create`, `toggle`, `remove`); use `remove`, since `delete` is a reserved word. Service deps are one object so more can be added (another repo, a mailer, a hasher) without touching call sites.
 - A feature with no rules or storage (`health`) is just routes + a plain-function controller.
+
+### Across features
+
+- **Read** any table with a `JOIN` inside your own repository (a product repo may join `categories`); no cross-feature call needed.
+- **Write** a table only through the feature that owns it. Need another feature's writes or rules → import its public API (`@/features/<name>`, e.g. `userRepo` or `userService`), never its internals (`@/features/<name>/*`).
+- Feature dependencies are one-way (e.g. `auth → user`, never back). A cycle means the shared part belongs in a third feature or in `core`.
 
 ## 3. Conventions
 
@@ -60,7 +66,7 @@ The "Must NOT import" column is lint-enforced: one `restrictImports(files, ...ba
 **TypeScript**
 
 - `strict`; no `any` (use `unknown` + narrowing); unused params start with `_`; every Promise awaited or `void`-ed on purpose.
-- Return types: omit for `void`/`Promise<void>` (handlers, middleware). Write them on functions returning data others rely on (services, ports, adapters) so a missed `null` check fails where it happens.
+- Return types: omit for `void`/`Promise<void>` (handlers, middleware). Write them on functions returning data others rely on (services, repositories) so a missed `null` check fails where it happens.
 - `async` only when the body `await`s. Single-line guard clauses may skip braces (`if (!x) return`).
 - `null` = "deliberately absent" in our own returns (`Todo | null`). `undefined` = optional params/props and values from runtime APIs. Don't swap them in logs or responses: `JSON.stringify` drops `undefined` but prints `null`.
 
@@ -105,7 +111,7 @@ It must keep 4 params (`error, req, res, _next`) — Express spots error middlew
 
 Copy `src/features/todo/` and rename, working inside out:
 
-1. `entity` → 2. `repository` (port) → 3. `service` → 4. `repository.<driver>` (adapter) → 5. `schema` → 6. `controller` + `routes` → 7. `index.ts` (wire, export the router) → 8. mount in `src/routes.ts`.
+1. model in `core/database/models/` (DDL + model, add to the index) → 2. `type` → 3. `repository` → 4. `service` → 5. `schema` → 6. `controller` + `routes` → 7. `index.ts` (wire, export the router) → 8. mount in `src/routes.ts`.
 
 Then: messages in `SUCCESS`/`ERRORS` or `<feature>.const.ts`; connections register cleanup with `onShutdown` where they're created. After manual testing (Postman or `/docs`), add `<feature>.e2e.test.ts` (§6) and the OpenAPI path under `src/features/docs/spec/paths/<feature>/` and reference it from `openapi.yaml` (`npm run build` copies `spec/` into `dist/`).
 
@@ -113,10 +119,11 @@ Then: messages in `SUCCESS`/`ERRORS` or `<feature>.const.ts`; connections regist
 
 - **Write tests only when the developer asks.** A feature "looking done" is not a request.
 - `<name>.test.ts` next to the file. One `describe` per export (e2e: per feature API, e.g. `'todos API'`), one `it` per behavior, named by outcome.
-- **Services:** no mocks — inject a fresh memory repo per test (`createTodoService({ todoRepo: createMemoryTodoRepository(seed) })`). See `todo.service.test.ts`.
-- **Adapters:** test against the real driver, a fresh one per test (`new DatabaseSync(':memory:')`), covering row mapping and the port's `null`/`false` signals. See `todo.repository.sqlite.test.ts`.
+- **Fresh DB per test:** `new DatabaseSync(':memory:')` + `createTables(db)`; no mocks for storage.
+- **Repositories:** cover row mapping and the `null`/`false` signals. See `todo.repository.test.ts`.
+- **Services:** wire on a fresh DB (`createTodoService({ todoRepo: createTodoRepository(db) })`), seed through the repo. See `todo.service.test.ts`.
 - **HTTP:** build an isolated app per test (`express()` + `express.json()` + router on a fresh repo + `errorHandler`). See `buildApp` in `todo.controller.test.ts`.
-- **E2E:** `<feature>.e2e.test.ts` runs one main journey (create → … → delete) through the real `createApp()`, so it catches what isolated tests can't: a router not mounted, wrong adapter wiring, middleware order. `app.test.ts` covers app-level wiring only (`/health`, malformed JSON → 400). Keep e2e to the happy path; edge cases belong in controller tests.
+- **E2E:** `<feature>.e2e.test.ts` runs one main journey (create → … → delete) through the real `createApp()`, so it catches what isolated tests can't: a router not mounted, wrong wiring, middleware order. `app.test.ts` covers app-level wiring only (`/health`, malformed JSON → 400). Keep e2e to the happy path; edge cases belong in controller tests.
 - Assert against constants (`SUCCESS.OK`), not copied strings. Cast `res.body` once to `AppResponse<T>`. Avoid `expect.any(...)` (trips `no-unsafe-assignment`).
 - Mocks: keep `vi.fn()` in typed local variables; type `next` as `vi.fn<(err?: unknown) => void>()`, not `NextFunction`. For values computed from `env` at import time, use `vi.resetModules()` + `vi.doMock('@/core/config', …)` + dynamic `import()`.
 - **Required env vars** (no `.default()`, e.g. secrets): add a fake, low-entropy value to `requiredTestEnv` in `core/config/env.fixture.ts`, the only place. `vitest.config.ts` loads it into `process.env` (so any test importing `env` doesn't `exit(1)`), `env.test.ts` spreads it into every schema case (those parse plain objects), and `names every missing required variable` fails if the fixture and schema disagree. Import the fixture by file path, never through `@/core/config`: the barrel runs `env.ts`, which exits before Vitest has set `test.env`.

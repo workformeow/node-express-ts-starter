@@ -1,7 +1,8 @@
+import type { Todo } from '@/core/database'
 import { ConflictError, NotFoundError } from '@/core/error'
 import { ERRORS } from '@/shared/consts'
-import type { NewTodo, Todo } from './todo.entity'
 import type { TodoRepository } from './todo.repository'
+import type { NewTodo } from './todo.type'
 
 export interface TodoServiceDeps {
   todoRepo: TodoRepository
