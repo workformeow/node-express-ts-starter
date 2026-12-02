@@ -32,6 +32,8 @@ const parseEnv = (): Env => {
 }
 
 const loadEnvFile = () => {
+  if (process.env.NODE_ENV === AppEnv.TEST) return
+
   if (!existsSync(ENV_FILE)) {
     console.info(`[Config] No ${ENV_FILE} found, using process environment`)
     return

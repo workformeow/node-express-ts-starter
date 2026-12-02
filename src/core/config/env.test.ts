@@ -1,6 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { envSchema } from './env'
 import { requiredTestEnv } from './env.fixture'
+
+describe('env', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('skips the .env file under NODE_ENV=test', async () => {
+    const loadEnvFile = vi.spyOn(process, 'loadEnvFile')
+    vi.resetModules()
+
+    await import('./env')
+
+    expect(loadEnvFile).not.toHaveBeenCalled()
+  })
+})
 
 describe('envSchema', () => {
   it('fills every optional variable with its default', () => {
