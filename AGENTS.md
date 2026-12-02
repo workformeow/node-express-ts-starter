@@ -93,7 +93,9 @@ All errors live in `core/error/app-error.ts`: `new AppError(message, status = 50
 | `UnauthorizedError(message, metadata?)` | bad credentials / token         | 401    |
 | `BusinessRuleError(message, metadata?)` | well-formed input breaks a rule | 422    |
 
-Need another? Add a subclass in `app-error.ts` (no `http-errors`: domain errors keep HTTP status out of services). Outside the business layer, `throw new AppError(msg, HttpStatus.X, metadata)` directly.
+**Error codes**: `.withCode(code)` adds a machine-readable `code` beside `message` in the response, for when one status has several reasons the client must tell apart. Add a code only if the client _acts_ differently on it (expired token → refresh; any other bad token → log out). Never split reasons that would tell an attacker which check failed (forged vs signed with the wrong key): send one code and put the real reason in `metadata`, which only reaches the log. Codes are `UPPER_SNAKE` string-enum values in the feature's `<feature>.const.ts` (`<Feature>ErrorCode`). None ship yet.
+
+Need another? Add a subclass in `app-error.ts` (no `http-errors`: domain errors keep HTTP status out of services). Outside the business layer, throw a matching subclass if one exists (`notFoundHandler` throws `NotFoundError('Route')`), else `throw new AppError(msg, HttpStatus.X, metadata)` directly.
 
 **Just throw.** Express 5 forwards sync throws and rejected promises, so no `try/catch`/`next(err)` in controllers or middleware. Use `try/catch` only to _do_ something with an error (e.g. rethrow with `{ cause }`).
 

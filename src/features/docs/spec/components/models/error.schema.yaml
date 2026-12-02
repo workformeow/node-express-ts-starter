@@ -9,6 +9,10 @@ properties:
     format: date-time
     description: The time when the error occurred in ISO 8601 format
     example: 2026-01-01T00:00:00.000Z
+  code:
+    type: string
+    description: Machine-readable reason to switch on, sent only when one status has several reasons (e.g. TOKEN_EXPIRED)
+    example: TOKEN_EXPIRED
   data:
     type: object
     description: Additional error details (only included in development mode)

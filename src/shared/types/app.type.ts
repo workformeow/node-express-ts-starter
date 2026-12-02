@@ -8,6 +8,8 @@ export type AppResponse<T> = {
   message: string
   timestamp: string
   data?: T
+  /** Error responses only, set with `AppError.withCode` (AGENTS.md §4). */
+  code?: string
 }
 
 export type ErrorDebugData = {
