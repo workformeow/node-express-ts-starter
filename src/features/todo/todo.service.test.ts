@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Todo } from '@/core/database/models'
-import { createTestDb } from '@/core/database/test-db.fixture'
 import { ConflictError, NotFoundError } from '@/core/error'
+import { createTestDb } from '@/core/testing'
 import { createTodoRepository } from './todo.repository'
 import { createTodoService } from './todo.service'
 

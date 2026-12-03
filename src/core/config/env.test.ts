@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { requiredTestEnv } from '@/core/testing'
 import { envSchema } from './env'
-import { requiredTestEnv } from './env.fixture'
 
 describe('env', () => {
   afterEach(() => {

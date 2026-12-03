@@ -40,14 +40,20 @@ const NO_PARENT_RELATIVE = {
   group: ['../*'],
   message: 'Use the `@/` alias instead of `../`.',
 }
+const NO_TESTING = {
+  group: ['@/core/testing', '@/core/testing/*'],
+  message: 'Test helpers are for *.test.ts only.',
+}
 const ALWAYS_BANNED = [NO_FEATURE_INTERNALS, NO_PARENT_RELATIVE]
+// Production code also may not reach test helpers; *.test.ts gets ALWAYS_BANNED only
+const PROD_BANNED = [...ALWAYS_BANNED, NO_TESTING]
 
 // typescript-eslint's version, because the core rule has no `allowTypeImports`
 const RESTRICTED_IMPORTS = '@typescript-eslint/no-restricted-imports'
 
 /**
  * (files, ...bans) → a config that bans those imports in those files.
- * ALWAYS_BANNED is always included: a later restricted-imports config replaces
+ * PROD_BANNED is always included: a later restricted-imports config replaces
  * the earlier one instead of merging, so every layer must repeat it.
  * @param {string[]} files
  * @param {...Record<string, unknown>} bans
@@ -60,7 +66,7 @@ const restrictImports = (files, ...bans) => ({
       'error',
       {
         paths: bans.filter((ban) => 'name' in ban),
-        patterns: [...ALWAYS_BANNED, ...bans.filter((ban) => 'group' in ban)],
+        patterns: [...PROD_BANNED, ...bans.filter((ban) => 'group' in ban)],
       },
     ],
   },
@@ -139,7 +145,7 @@ export default defineConfig(
         { varsIgnorePattern: '^_', argsIgnorePattern: '^_' },
       ],
       'no-restricted-imports': 'off',
-      [RESTRICTED_IMPORTS]: ['error', { patterns: ALWAYS_BANNED }],
+      [RESTRICTED_IMPORTS]: ['error', { patterns: PROD_BANNED }],
     },
   },
 
@@ -166,6 +172,8 @@ export default defineConfig(
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
       'no-console': 'off',
+      // The last restricted-imports config wins: tests may import @/core/testing
+      [RESTRICTED_IMPORTS]: ['error', { patterns: ALWAYS_BANNED }],
     },
   }
 )

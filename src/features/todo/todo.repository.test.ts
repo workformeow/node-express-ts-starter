@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import type { Todo } from '@/core/database/models'
-import { createTestDb } from '@/core/database/test-db.fixture'
+import { createTestDb } from '@/core/testing'
 import { createTodoRepository } from './todo.repository'
 import type { NewTodo } from './todo.type'
 
