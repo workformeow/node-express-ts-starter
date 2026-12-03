@@ -1,7 +1,6 @@
-import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import type { Todo } from '@/core/database/models'
-import { createTables } from '@/core/database/models'
+import { createTestDb } from '@/core/database/test-db.fixture'
 import { ConflictError, NotFoundError } from '@/core/error'
 import { createTodoRepository } from './todo.repository'
 import { createTodoService } from './todo.service'
@@ -9,8 +8,7 @@ import { createTodoService } from './todo.service'
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 const setup = async (titles: string[] = []) => {
-  const db = new DatabaseSync(':memory:')
-  createTables(db)
+  const db = createTestDb()
   const todoRepo = createTodoRepository(db)
 
   const seeded: Todo[] = []

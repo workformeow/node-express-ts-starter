@@ -1,15 +1,15 @@
-import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { createTables } from '@/core/database/models'
 import type { Todo } from '@/core/database/models'
+import { createTestDb } from '@/core/database/test-db.fixture'
 import { createTodoRepository } from './todo.repository'
 import type { NewTodo } from './todo.type'
 
 const makeRepo = () => {
-  const db = new DatabaseSync(':memory:')
-  createTables(db)
-  return createTodoRepository(db)
+  const db = createTestDb()
+  const todoRepo = createTodoRepository(db)
+
+  return todoRepo
 }
 const MISSING_ID = 'missing-id'
 

@@ -1,9 +1,8 @@
 import express from 'express'
-import { DatabaseSync } from 'node:sqlite'
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import type { Todo } from '@/core/database/models'
-import { createTables } from '@/core/database/models'
+import { createTestDb } from '@/core/database/test-db.fixture'
 import { errorHandler } from '@/core/http'
 import { ERRORS, HttpStatus } from '@/shared/consts'
 import type { AppResponse } from '@/shared/types'
@@ -15,8 +14,7 @@ import { createTodoService } from './todo.service'
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 const buildApp = async (titles: string[] = []) => {
-  const db = new DatabaseSync(':memory:')
-  createTables(db)
+  const db = createTestDb()
   const todoRepo = createTodoRepository(db)
 
   const seeded: Todo[] = []
