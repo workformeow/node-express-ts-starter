@@ -1,33 +1,41 @@
-import { z } from 'zod'
+import z from 'zod'
 import { ERRORS } from '@/shared/consts'
 
-// Base schemas with the shared default messages. Each returns a plain Zod schema, so
-// callers chain their own rules (.max, .regex, .pipe, …) and may override any message.
+type StringMessages = {
+  required?: string
+  maxLength?: string
+}
 
-/** Trimmed, non-empty string. */
-export const requiredString = (
-  field: string,
-  messages: { required?: string } = {}
-): z.ZodString => {
+export const requiredString = (field: string, max: number, messages: StringMessages = {}) => {
   const required = messages.required ?? ERRORS.requiredField(field)
+  const maxLength = messages.maxLength ?? ERRORS.maxLength(field, max)
+  const schema = z
+    .string({ error: required })
+    .trim()
+    .min(1, { error: required, abort: true })
+    .max(max, { error: maxLength })
 
-  // abort: an empty value reports only "required", not the rules chained after it
-  return z.string({ error: required }).trim().min(1, { error: required, abort: true })
-}
-
-/** UUID path/query param. */
-export const uuidParam = (field: string, messages: { invalid?: string } = {}): z.ZodUUID => {
-  return z.uuid({ error: messages.invalid ?? ERRORS.invalidField(field) })
-}
-
-/**
- * Optional string stored as `null`: missing, `null` or empty (after trim) become `null`.
- * Wraps a finished schema because the transform ends the string chain:
- * `emptyToNull(z.string().trim().max(500, ERRORS.maxLength('Note', 500)))`
- */
-export const emptyToNull = (schema: z.ZodString) => {
   return schema
+}
+
+export const opionalString = (
+  filed: string,
+  max: number,
+  messages: Pick<StringMessages, 'maxLength'> = {}
+) => {
+  const maxLength = messages.maxLength ?? ERRORS.maxLength(filed, max)
+  const schema = z
+    .string()
+    .trim()
+    .max(max, { error: maxLength })
     .nullable()
     .default(null)
     .transform((value) => (value === '' ? null : value))
+
+  return schema
+}
+
+export const uuidParam = (field: string, messages: { invalid?: string } = {}) => {
+  const schema = z.uuid({ error: messages.invalid ?? ERRORS.invalidField(field) })
+  return schema
 }

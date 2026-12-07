@@ -1,15 +1,17 @@
 import { z } from 'zod'
-import { ERRORS } from '@/shared/consts'
 import { requiredString, uuidParam } from '@/shared/utils'
 
 const TITLE_MAX_LENGTH = 200
 
+const title = requiredString('Title', TITLE_MAX_LENGTH)
+const id = uuidParam('todo id')
+
 const createBody = z.object({
-  title: requiredString('Title').max(TITLE_MAX_LENGTH, ERRORS.maxLength('Title', TITLE_MAX_LENGTH)),
+  title,
 })
 
 const idParams = z.object({
-  id: uuidParam('todo id'),
+  id,
 })
 
 export const todoSchema = {
