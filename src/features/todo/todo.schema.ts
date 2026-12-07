@@ -1,18 +1,15 @@
 import { z } from 'zod'
 import { ERRORS } from '@/shared/consts'
+import { requiredString, uuidParam } from '@/shared/utils'
 
 const TITLE_MAX_LENGTH = 200
 
 const createBody = z.object({
-  title: z
-    .string({ error: ERRORS.requiredField('Title') })
-    .trim()
-    .min(1, ERRORS.requiredField('Title'))
-    .max(TITLE_MAX_LENGTH, ERRORS.maxLength('Title', TITLE_MAX_LENGTH)),
+  title: requiredString('Title').max(TITLE_MAX_LENGTH, ERRORS.maxLength('Title', TITLE_MAX_LENGTH)),
 })
 
 const idParams = z.object({
-  id: z.uuid({ error: ERRORS.invalidField('todo id') }),
+  id: uuidParam('todo id'),
 })
 
 export const todoSchema = {
