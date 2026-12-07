@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ERRORS, HttpStatus } from '@/shared/consts'
 import {
   AppError,
+  BadRequestError,
   BusinessRuleError,
   ConflictError,
   NotFoundError,
@@ -37,6 +38,20 @@ describe('AppError', () => {
     )
 
     expect(error.cause).toBe(cause)
+  })
+})
+
+describe('BadRequestError', () => {
+  it('is a 400 AppError with the resource in the message', () => {
+    const message = ERRORS.BAD_REQUEST
+    const id = '1234'
+    const error = new BadRequestError(message, { id })
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe('BadRequestError')
+    expect(error.status).toBe(HttpStatus.BAD_REQUEST)
+    expect(error.message).toBe(message)
+    expect(error.metadata).toEqual({ id })
   })
 })
 

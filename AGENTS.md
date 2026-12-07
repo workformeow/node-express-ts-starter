@@ -87,12 +87,15 @@ Every success response: `createResponse(message, data?)` → `{ message, timesta
 
 All errors live in `core/error/app-error.ts`: `new AppError(message, status = 500, metadata?, { cause }?)`.
 
-| Throw in the **service**                | When                            | Status |
-| --------------------------------------- | ------------------------------- | ------ |
-| `NotFoundError(resource, metadata?)`    | referenced record doesn't exist | 404    |
-| `ConflictError(message, metadata?)`     | duplicate / state conflict      | 409    |
-| `UnauthorizedError(message, metadata?)` | bad credentials / token         | 401    |
-| `BusinessRuleError(message, metadata?)` | well-formed input breaks a rule | 422    |
+| Throw in the **service**                | When                                         | Status |
+| --------------------------------------- | -------------------------------------------- | ------ |
+| `BadRequestError(message, metadata?)`   | input is malformed in a way no schema checks | 400    |
+| `NotFoundError(resource, metadata?)`    | referenced record doesn't exist              | 404    |
+| `ConflictError(message, metadata?)`     | duplicate / state conflict                   | 409    |
+| `UnauthorizedError(message, metadata?)` | bad credentials / token                      | 401    |
+| `BusinessRuleError(message, metadata?)` | well-formed input breaks a rule              | 422    |
+
+400 vs 422: 400 when the input can't be read as sent (a cursor that won't decode, a file that won't parse); 422 when it reads fine but a rule rejects it. A schema failure is always 422 (`validateRequest`), so check what a schema can check there, not with `BadRequestError`.
 
 **Error codes**: `.withCode(code)` adds a machine-readable `code` beside `message` in the response, for when one status has several reasons the client must tell apart. Add a code only if the client _acts_ differently on it (expired token → refresh; any other bad token → log out). Never split reasons that would tell an attacker which check failed (forged vs signed with the wrong key): send one code and put the real reason in `metadata`, which only reaches the log. Codes are `UPPER_SNAKE` string-enum values in the feature's `<feature>.const.ts` (`<Feature>ErrorCode`). None ship yet.
 
