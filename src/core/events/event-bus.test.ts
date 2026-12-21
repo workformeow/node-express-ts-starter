@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createTestDb } from '@/core/testing'
 import { createEventBus } from './event-bus'
+import type { EventContext } from './event-bus.type'
 
 type TestEvents = {
   'thing.created': { id: string }
   'thing.deleted': { id: string }
 }
+
+const makeContext = (): EventContext => ({ tx: createTestDb() })
 
 describe('createEventBus', () => {
   it('delivers the payload to every subscriber, in subscription order', async () => {
@@ -13,9 +17,21 @@ describe('createEventBus', () => {
     bus.subscribe('thing.created', ({ id }) => void calls.push(`first ${id}`))
     bus.subscribe('thing.created', ({ id }) => void calls.push(`second ${id}`))
 
-    await bus.publish('thing.created', { id: 'a' })
+    await bus.publish('thing.created', { id: 'a' }, makeContext())
 
     expect(calls).toEqual(['first a', 'second a'])
+  })
+
+  it("hands every subscriber the publisher's transaction", async () => {
+    const bus = createEventBus<TestEvents>()
+    const context = makeContext()
+    const seen: EventContext[] = []
+    bus.subscribe('thing.created', (_payload, ctx) => void seen.push(ctx))
+
+    await bus.publish('thing.created', { id: 'a' }, context)
+
+    expect(seen).toEqual([context])
+    expect(seen[0].tx).toBe(context.tx)
   })
 
   it('resolves only after async subscribers finish', async () => {
@@ -26,7 +42,7 @@ describe('createEventBus', () => {
       finished = true
     })
 
-    await bus.publish('thing.created', { id: 'a' })
+    await bus.publish('thing.created', { id: 'a' }, makeContext())
 
     expect(finished).toBe(true)
   })
@@ -34,7 +50,7 @@ describe('createEventBus', () => {
   it('resolves when the event has no subscribers', async () => {
     const bus = createEventBus<TestEvents>()
 
-    await expect(bus.publish('thing.created', { id: 'a' })).resolves.toBeUndefined()
+    await expect(bus.publish('thing.created', { id: 'a' }, makeContext())).resolves.toBeUndefined()
   })
 
   it('rejects with the error of a failing subscriber and skips the ones after it', async () => {
@@ -45,7 +61,7 @@ describe('createEventBus', () => {
     })
     bus.subscribe('thing.created', later)
 
-    await expect(bus.publish('thing.created', { id: 'a' })).rejects.toThrow('boom')
+    await expect(bus.publish('thing.created', { id: 'a' }, makeContext())).rejects.toThrow('boom')
     expect(later).not.toHaveBeenCalled()
   })
 
@@ -54,7 +70,7 @@ describe('createEventBus', () => {
     const onDeleted = vi.fn<() => void>()
     bus.subscribe('thing.deleted', onDeleted)
 
-    await bus.publish('thing.created', { id: 'a' })
+    await bus.publish('thing.created', { id: 'a' }, makeContext())
 
     expect(onDeleted).not.toHaveBeenCalled()
   })
@@ -65,18 +81,21 @@ describe('createEventBus', () => {
     const unsubscribe = bus.subscribe('thing.created', handler)
 
     unsubscribe()
-    await bus.publish('thing.created', { id: 'a' })
+    await bus.publish('thing.created', { id: 'a' }, makeContext())
 
     expect(handler).not.toHaveBeenCalled()
   })
 
-  it('refuses unknown names and wrong payloads at compile time', async () => {
+  it('refuses unknown names, wrong payloads and a missing context at compile time', async () => {
     const bus = createEventBus<TestEvents>()
+    const context = makeContext()
 
     // @ts-expect-error: not an event of TestEvents
     bus.subscribe('thing.renamed', () => undefined)
     // @ts-expect-error: payload needs `id: string`
-    await bus.publish('thing.created', { id: 1 })
+    await bus.publish('thing.created', { id: 1 }, context)
+    // @ts-expect-error: publish needs the transaction context
+    await bus.publish('thing.created', { id: 'a' })
 
     expect(true).toBe(true) // the assertions are the @ts-expect-error lines (npm run typecheck)
   })
@@ -87,7 +106,7 @@ describe('createEventBus', () => {
     const onB = vi.fn<() => void>()
     busB.subscribe('thing.created', onB)
 
-    await busA.publish('thing.created', { id: 'a' })
+    await busA.publish('thing.created', { id: 'a' }, makeContext())
 
     expect(onB).not.toHaveBeenCalled()
   })

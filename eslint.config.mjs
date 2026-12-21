@@ -27,7 +27,8 @@ const NO_HTTP = {
 // Add your DB driver/ORM here when a project adopts one.
 const NO_DB = {
   group: ['@/core/database', '@/core/database/*', 'node:sqlite'],
-  message: 'Only *.repository.ts talks to the DB. Models come from ./<m>.model.',
+  allowTypeImports: true, // services may name Transaction / TransactionRunner, never the connection
+  message: 'Only *.repository.ts talks to the DB; others may `import type` Transaction types.',
 }
 const NO_MODULE_INTERNALS = {
   group: ['@/modules/*/*'],
