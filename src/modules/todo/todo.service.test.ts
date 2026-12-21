@@ -129,3 +129,24 @@ describe('remove', () => {
     await expect(service.remove(MISSING_ID)).rejects.toBeInstanceOf(NotFoundError)
   })
 })
+
+describe('removeByProject', () => {
+  it("T5: deletes the project's todos, keeps other projects' todos and returns the count", async () => {
+    const { service, projectService, home } = await setup()
+    const work = await projectService.create({ name: 'Work' })
+    await service.create({ projectId: home.id, title: 'Buy milk' })
+    await service.create({ projectId: home.id, title: 'Pay rent' })
+    const shipIt = await service.create({ projectId: work.id, title: 'Ship it' })
+
+    const removed = await service.removeByProject(home.id)
+
+    expect(removed).toBe(2)
+    await expect(service.list()).resolves.toEqual([shipIt])
+  })
+
+  it('returns 0 when the project has no todos', async () => {
+    const { service, home } = await setup()
+
+    await expect(service.removeByProject(home.id)).resolves.toBe(0)
+  })
+})
