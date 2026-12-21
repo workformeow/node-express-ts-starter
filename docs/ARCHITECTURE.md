@@ -112,8 +112,8 @@ todo ──► project
 Events:
 
 - Named `<module>.<past-tense-verb>` (`project.deleted`), payload = ids and the facts subscribers need, never a live object.
-- Declared by the publisher (`<m>.events`), subscribed in the subscriber's `index`.
-- Delivered **in-process and awaited** before the publisher's use case returns, so a failing subscriber fails the request (no silent loss). Moving to an outbox/queue later changes `core/events`, not modules.
+- Declared by the publisher: names and payload types in `<m>.events`, and **its own bus** created from `core/events` and exported from its public API (`projectEvents`). A subscriber imports that bus and subscribes in its `index`, so it depends on the publisher: the same direction as a call-down, and no global list of events anywhere.
+- Delivered **in-process and awaited**, one subscriber after another in subscription order, before the publisher's use case returns. A failing subscriber stops the rest and fails the request (no silent loss). Moving to an outbox/queue later changes `core/events`, not modules.
 - Use events for reactions, not for asking questions: if the publisher needs an answer, it is a call-down in the wrong direction.
 
 ## 7. Errors and responses

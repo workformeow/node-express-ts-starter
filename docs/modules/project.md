@@ -32,7 +32,8 @@ Table `projects`, owned by this module.
 | `projectRouter`  | `routes.ts`                                                        |
 | `projectService` | `getById(id)`, `getOpenById(id)` (throws 404 / P3), used by `todo` |
 | `Project`        | model type                                                         |
-| `ProjectEvents`  | `project.deleted: { projectId }`                                   |
+| `ProjectEvents`  | type: `project.deleted: { projectId }`                             |
+| `projectEvents`  | the module's bus: `todo` subscribes to `project.deleted`           |
 
 ## Endpoints
 
