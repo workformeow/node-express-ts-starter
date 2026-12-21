@@ -5,9 +5,11 @@ import helmet from 'helmet'
 import { corsOptions, helmetOptions, rateLimitOptions } from '@/core/config'
 import { errorHandler, notFoundHandler, requestLogger } from '@/core/http'
 import { mainRoutes } from '@/routes'
+import { createAppTables } from '@/tables'
 import type { Express } from 'express'
 
 export const createApp = (): Express => {
+  createAppTables()
   const app = express()
 
   app.use(cors(corsOptions))

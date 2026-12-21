@@ -1,7 +1,6 @@
-import { createTables, db, withTransaction } from '@/core/database'
+import { db, withTransaction } from '@/core/database'
 import { createEventBus } from '@/core/events'
 import { createProjectController } from './project.controller'
-import { PROJECT_TABLE } from './project.model'
 import { createProjectRepository } from './project.repository'
 import { createProjectRouter } from './project.routes'
 import { createProjectService } from './project.service'
@@ -21,7 +20,6 @@ export const createProjectModule = (database: DatabaseSync) => {
   return { projectService, projectEvents, projectRouter }
 }
 
-createTables(db, PROJECT_TABLE)
 export const { projectService, projectEvents, projectRouter } = createProjectModule(db)
 
 export { PROJECT_TABLE } from './project.model'
