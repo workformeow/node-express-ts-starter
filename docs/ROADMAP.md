@@ -7,7 +7,7 @@ The target is [ARCHITECTURE.md](./ARCHITECTURE.md); the reasons are in [ADR 0001
 | 001  | `docs/001-modular-monolith`      | ARCHITECTURE, ADR 0001, module specs, CONTRIBUTING, AGENTS, README; PR template; CI checks branch name and docs | done    |
 | 002  | `chore/002-update-dependencise`  | dependency updates (outside the roadmap)                                                                        | done    |
 | 003  | `chore/003-lint-boundaries`      | lint the layer directions (`app → modules → core → shared`) and the pure `domain`, `model`, `events` files      | done    |
-| 004  | `refactor/004-rename-modules`    | `src/features/` → `src/modules/` (alias, lint, build script, docs)                                              | planned |
+| 004  | `refactor/004-rename-modules`    | `src/features/` → `src/modules/` (alias, lint, build script, docs)                                              | done    |
 | 005  | `refactor/005-module-owns-model` | `core/database/models/todo.ts` → `modules/todo/todo.model.ts`; `core/database` keeps connection + table runner  | planned |
 | 006  | `refactor/006-todo-domain`       | `todo.domain.ts` (T4) with pure tests; service calls it                                                         | planned |
 | 007  | `feat/007-core-events`           | `core/events`: typed in-process event bus (publish awaited, subscribe in `index`)                               | planned |
