@@ -35,4 +35,4 @@ properties:
           type: string
         example:
           - 'NotFoundError: Todo not found'
-          - '    at Object.getById (src/features/todo/todo.service.ts:14:13)'
+          - '    at Object.getById (src/modules/todo/todo.service.ts:14:13)'

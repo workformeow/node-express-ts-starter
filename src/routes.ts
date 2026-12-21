@@ -1,7 +1,7 @@
 import { Router } from 'express'
-import { docsRouter } from '@/features/docs'
-import { healthRouter } from '@/features/health'
-import { todoRouter } from '@/features/todo'
+import { docsRouter } from '@/modules/docs'
+import { healthRouter } from '@/modules/health'
+import { todoRouter } from '@/modules/todo'
 
 const router = Router()
 

@@ -15,7 +15,7 @@ tags:
   - name: Health
     description: Service health checks
   - name: Todo
-    description: Reference CRUD feature (in-memory, resets on restart)
+    description: Reference module (in-memory, resets on restart)
 
 paths:
   /health:
