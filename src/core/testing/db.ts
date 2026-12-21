@@ -1,10 +1,11 @@
-import { DatabaseSync } from 'node:sqlite'
 import { onTestFinished } from 'vitest'
+import { openDatabase } from '@/core/database/open'
 import { createTables } from '@/core/database/tables'
+import type { DatabaseSync } from 'node:sqlite'
 
-/** (TODO_TABLE) → a fresh in-memory DB with that table, closed when the test ends. */
+/** (PROJECT_TABLE, TODO_TABLE) → a fresh in-memory DB with those tables, closed when the test ends. */
 export const createTestDb = (...tables: string[]): DatabaseSync => {
-  const db = new DatabaseSync(':memory:')
+  const db = openDatabase(':memory:')
   createTables(db, ...tables)
   onTestFinished(() => db.close())
   return db
