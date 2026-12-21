@@ -1,5 +1,5 @@
-import { ConflictError, NotFoundError } from '@/core/error'
-import { ERRORS } from '@/shared/consts'
+import { NotFoundError } from '@/core/error'
+import * as todoDomain from './todo.domain'
 import type { Todo } from './todo.model'
 import type { TodoRepository } from './todo.repository'
 import type { NewTodo } from './todo.type'
@@ -19,17 +19,14 @@ export const createTodoService = ({ todoRepo }: TodoServiceDeps) => {
   const list = async (): Promise<Todo[]> => todoRepo.findAll()
 
   const create = async (data: NewTodo) => {
-    if (await todoRepo.findByTitle(data.title)) {
-      throw new ConflictError(ERRORS.alreadyExists('Todo title'), {
-        title: data.title,
-      })
-    }
+    todoDomain.assertTitleFree(data.title, await todoRepo.findByTitle(data.title))
+
     return todoRepo.create(data)
   }
 
   const toggle = async (id: string): Promise<Todo> => {
-    const todo = await getById(id) // needs the current `done` to flip it
-    const updated = await todoRepo.update(id, { done: !todo.done })
+    const todo = await getById(id)
+    const updated = await todoRepo.update(id, todoDomain.toggle(todo))
     if (!updated) throw new NotFoundError('Todo', { id })
 
     return updated

@@ -51,7 +51,7 @@ describe('create', () => {
     expect(todo.id).toEqual(expect.any(String))
   })
 
-  it('throws ConflictError when the title already exists', async () => {
+  it('T2: throws ConflictError when the title already exists', async () => {
     const { service, seeded } = await setup(['Existing'])
     const existing = seeded[0]
 
@@ -60,7 +60,7 @@ describe('create', () => {
 })
 
 describe('toggle', () => {
-  it('flips done on each call', async () => {
+  it('T4: flips done on each call', async () => {
     const { service, seeded } = await setup(['Existing'])
     const existing = seeded[0]
 
