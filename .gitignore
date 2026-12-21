@@ -16,3 +16,6 @@ logs/
 
 # Claude Code: personal settings (shared ones go in .claude/settings.json)
 .claude/settings.local.json
+
+# Vitest 5 artifacts (json/junit reporters, attachments)
+.vitest/
