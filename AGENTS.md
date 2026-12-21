@@ -18,7 +18,7 @@ REST API starter: **Node.js 26 (ESM) + Express 5 + TypeScript 6**, Zod (env + re
 src/
   core/        # mechanisms only, no module's rules (ARCHITECTURE §2, "the core test")
     config/    #   env.ts (load .env + Zod), options.ts (cors/helmet/rate-limit)
-    database/  #   node:sqlite connection + createTables(db, ...ddls); knows no table
+    database/  #   node:sqlite connection, createTables(db, ...ddls), withTransaction(db, work); knows no table
     error/     #   AppError + domain errors (no Express: domain and services import these)
     events/    #   createEventBus<Events>(): typed in-process bus; each publishing module creates its own
     http/      #   Express middleware: validateRequest, requestLogger, notFoundHandler, errorHandler
@@ -70,6 +70,7 @@ The "Must NOT import" column is lint-enforced: one `restrictImports(files, ...ba
 - **Public API only:** `import { projectService } from '@/modules/project'`, never `@/modules/project/*` (lint). `index.ts` exports the router, the service (only if another module calls it), and types. Never the repository or controller.
 - **Call down** for data or checks: `todo` calls `projectService.getOpenById(projectId)`; `project` never imports `todo`. Keep the graph in ARCHITECTURE §6 current when you add an edge.
 - **Notify up with events**: `project.events.ts` declares `type ProjectEvents = { 'project.deleted': { projectId: string } }` (a `type`, not an `interface`, so it fits the bus's map type); `project/index.ts` creates and exports `projectEvents = createEventBus<ProjectEvents>()` and passes it to its service, which publishes; `todo/index.ts` calls `projectEvents.subscribe('project.deleted', …)` and deletes its todos. `project` never imports `todo`. Event names are `<module>.<past-tense>`, payloads hold ids/facts, not objects. `publish` awaits each subscriber in order and rejects if one throws.
+- **Writes that span modules run in one transaction.** `index.ts` injects `transaction: (work) => withTransaction(db, work)` (a `TransactionRunner`) into the publishing service; the use case does `transaction(async (tx) => { … createProjectRepository(tx) …; await projectEvents.publish('project.deleted', { projectId }, { tx }) })`, and subscribers build their repositories on `tx`. A throw anywhere rolls back all of it. `withTransaction` joins an outer transaction instead of nesting. Business layers may name `Transaction`/`TransactionRunner` with `import type` from `@/core/database` (`NO_DB` has `allowTypeImports`); they never import the connection. Keep a transaction's work to DB calls: `node:sqlite` is synchronous, so nothing else runs on the shared connection meanwhile, which stops being true if the work awaits real I/O. On Postgres, `withTransaction` takes a client from the pool for `tx`, and the modules stay unchanged.
 - **Write** a table only in its owner's repository. **Read** through the owner's API; a `JOIN` on another module's table is allowed only for a read the API can't serve efficiently, with a comment saying so.
 - `import/no-cycle` fails the lint on a cycle. Fix it with a call-down, an event, or a new module (ARCHITECTURE §6), **never by moving the rule to `core`**.
 

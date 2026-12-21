@@ -113,7 +113,10 @@ Events:
 
 - Named `<module>.<past-tense-verb>` (`project.deleted`), payload = ids and the facts subscribers need, never a live object.
 - Declared by the publisher: names and payload types in `<m>.events`, and **its own bus** created from `core/events` and exported from its public API (`projectEvents`). A subscriber imports that bus and subscribes in its `index`, so it depends on the publisher: the same direction as a call-down, and no global list of events anywhere.
-- Delivered **in-process and awaited**, one subscriber after another in subscription order, before the publisher's use case returns. A failing subscriber stops the rest and fails the request (no silent loss). Moving to an outbox/queue later changes `core/events`, not modules.
+- Delivered **in-process and awaited**, one subscriber after another in subscription order, before the publisher's use case returns.
+- **Published inside the publisher's transaction.** The use case opens one transaction, writes, and publishes with that transaction in the event context; subscribers write through repositories built on it. Any failure, the publisher's or a subscriber's, rolls back everything: a project is never deleted while its todos stay. Awaiting alone is not enough: without the transaction, a failing subscriber fails the request after the publisher's write is already saved.
+- **Side effects outside the DB** (email, files, calls to other systems) can't be rolled back, so they never run inside that transaction; they run after commit (an outbox, when a project needs one). The starter has none yet.
+- Moving to an outbox/queue later changes `core/events`, not modules.
 - Use events for reactions, not for asking questions: if the publisher needs an answer, it is a call-down in the wrong direction.
 
 ## 7. Errors and responses
