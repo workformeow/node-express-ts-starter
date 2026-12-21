@@ -4,6 +4,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -16,3 +17,30 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # CONTRIBUTING.md: branch name and docs-first rule
+  pr-rules:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Branch name is <type>/<NNN>-<slug>
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          pattern='^(feat|fix|refactor|docs|test|chore|hotfix)/[0-9]{3}-[a-z0-9]+(-[a-z0-9]+)*$'
+          if [[ ! "$BRANCH" =~ $pattern ]]; then
+            echo "::error::Branch '$BRANCH' must match $pattern (see CONTRIBUTING.md)"
+            exit 1
+          fi
+      - name: Source changes come with docs
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-docs') }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE"...HEAD)
+          if grep -q '^src/' <<<"$changed" && ! grep -q '\.md$' <<<"$changed"; then
+            echo "::error::src/ changed but no *.md did. Update the docs first, or add the 'no-docs' label with a reason (see CONTRIBUTING.md)"
+            exit 1
+          fi
