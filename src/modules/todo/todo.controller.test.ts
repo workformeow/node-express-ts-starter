@@ -38,7 +38,7 @@ describe('POST /todos', () => {
     expect(body.data).toMatchObject({ title: 'Buy milk', done: false })
   })
 
-  it('returns 422 when the title is blank', async () => {
+  it('T1: returns 422 when the title is blank', async () => {
     const { app } = await buildApp()
     const res = await request(app).post('/todos').send({ title: '   ' })
     const body = res.body as AppResponse<undefined>
@@ -47,7 +47,7 @@ describe('POST /todos', () => {
     expect(body.message).toBe(ERRORS.requiredField('Title'))
   })
 
-  it('returns 409 when the title already exists', async () => {
+  it('T2: returns 409 when the title already exists', async () => {
     const { app, seeded } = await buildApp(['Existing'])
     const existing = seeded[0]
 
@@ -87,7 +87,7 @@ describe('GET /todos/:id', () => {
 })
 
 describe('PATCH /todos/:id/toggle', () => {
-  it('returns 200 with done flipped', async () => {
+  it('T4: returns 200 with done flipped', async () => {
     const { app, seeded } = await buildApp(['Existing'])
     const existing = seeded[0]
 
