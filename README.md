@@ -1,10 +1,12 @@
 # Node Starter (Express + TypeScript)
 
-A REST API starter with a feature-based structure (Clean Architecture inside each feature), validated env, structured logging, one error handler, and OpenAPI docs.
+A REST API starter shaped as a **modular monolith**: one app split into modules that own their tables and rules and talk only through public APIs, with pragmatic DDD inside each module. Validated env, structured logging, one error handler, and OpenAPI docs. The pattern is language-neutral ([`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)) and shared with the Python and Go starters.
 
 **Stack:** Node.js 26 (ESM) · Express 5 · TypeScript 6 · Zod · Winston · SQLite (`node:sqlite`, in memory) · Vitest · ESLint + Prettier · Scalar · Docker
 
-> Working with an AI assistant? It should read [`AGENTS.md`](./AGENTS.md) first — the conventions and the recipe for adding a feature.
+> Working with an AI assistant? It should read [`AGENTS.md`](./AGENTS.md) first — the conventions and the recipe for adding a module.
+>
+> **Migrating:** the docs describe the target; [`docs/ROADMAP.md`](./docs/ROADMAP.md) lists the steps still on their way into the code.
 
 ## Getting Started
 
@@ -65,21 +67,28 @@ Loaded from `.env` if present (`process.loadEnvFile()`), never overriding variab
 | `PATCH`  | `/todos/:id/toggle` | 200     | 404, 422 id is not a UUID |
 | `DELETE` | `/todos/:id`        | 200     | 404, 422 id is not a UUID |
 
+Planned in step 007: `/projects` (CRUD + archive) and `projectId` on todos. Rules and endpoints per module: [`docs/modules/`](./docs/modules/).
+
 Every response is `{ "message": "...", "timestamp": "ISO-8601", "data": … }`. Todos live in an in-memory SQLite DB and reset on restart.
 
-**Docs:** `GET /docs` (Scalar UI, can send test requests) and `GET /docs/openapi.json`. The spec lives in `src/features/docs/spec/` (`openapi.yaml` + `paths/` + `components/`); import the JSON into Postman to get a collection.
+**Docs:** `GET /docs` (Scalar UI, can send test requests) and `GET /docs/openapi.json`. The spec lives in `src/modules/docs/spec/` (`src/features/` until step 003) (`openapi.yaml` + `paths/` + `components/`); import the JSON into Postman to get a collection.
 
 ## Architecture
 
 ```text
- routes → controller ──→ service → repository (port) ←── repository.<driver>
- (validateRequest)       (rules, domain errors)          (sqlite / memory / …)
-                 index.ts wires them and picks the adapter
+ app (routes.ts) ──► modules ──► core ──► shared
+                     todo ──► project        (call down via public API)
+                     project ··► todo        (notify up via events, no import)
+
+ inside a module:  routes → controller → service ─┬► domain (pure rules)
+                   (validateRequest)              ├► repository → DB
+                                                  └► other module's public API / event bus
 ```
 
-- The service depends only on the repository **interface**, so swapping the DB is one new adapter file plus one line in the feature's `index.ts`, and service tests inject an in-memory repo instead of mocking.
-- ESLint enforces the layers: business files can't import Express, a DB client, `@/core/http`, or `HttpStatus`.
-- `src/features/todo/` is the reference feature. Full rules and the recipe: [`AGENTS.md`](./AGENTS.md).
+- A module owns its tables and rules; others use it only through its `index.ts`. `core` holds mechanisms (DB connection, event bus, middleware), never a module's rule.
+- ESLint enforces the directions, the public-API boundary, no cycles, and the layers inside a module (business files can't import Express, the DB, `@/core/http` or `HttpStatus`).
+- Tests run real repositories on a fresh DB; domain rules get pure unit tests.
+- Pattern and reasons: [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md), [ADR 0001](./docs/adr/0001-modular-monolith.md). Node rules and the recipe: [`AGENTS.md`](./AGENTS.md).
 
 ## Logging
 
@@ -104,13 +113,17 @@ docker compose down
 
 ```text
 src/
-  core/         config · database · error · http (middleware) · logger · server
-  features/     docs · health · todo (reference)
+  core/         config · database · error · events · http (middleware) · logger · server · testing
+  modules/      docs · health · project · todo (reference)
   shared/       consts · types · utils
   app.ts        createApp(): middleware + routes + error handler
   main.ts       entry point: startServer
-  routes.ts     mounts every feature router
+  routes.ts     mounts every module router
 ```
+
+## Contributing
+
+Branches `<type>/<NNN>-<slug>` from `main`, docs first, PR back to `main`: [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 
 ## License
 
