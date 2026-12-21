@@ -93,7 +93,7 @@ It never exports the repository, the controller, or internal helpers. Another mo
 - **Only the owner writes** its tables.
 - **Reads** go through the owner's public API. A repository may `JOIN` another module's table only for a read the API can't serve efficiently (a report, a list page); say so in a comment. Never apply the other module's rules by hand in that join: if you need them, call its API.
 - Foreign keys across modules are fine (the DB enforces integrity), but the referenced module must be **below** the referencing one in the dependency graph (§6). Make them **deferred** (checked at commit): the owner of the parent deletes it, subscribers delete their children in the same transaction (§6), and a forgotten subscriber makes the commit fail instead of leaving orphans.
-- `core/database` holds only the connection and a generic runner (`createTables(db, ...ddls)`, later migrations). It knows no table: each module's entry file creates its own, and because a module loads the modules it depends on first, referenced tables exist before referencing ones.
+- `core/database` holds only the connection and a generic runner (`createTables(db, ...ddls)`, later migrations). It knows no table: each module exports its DDL, and the app layer, which already knows every module to mount its router, lists them in one place, referenced tables before referencing ones (the order of the module graph, §6).
 
 ## 6. Between modules
 
@@ -167,6 +167,7 @@ Each test layer has one job. Together they cover every rule without testing anyt
 | No cycles between modules (§6)                                     | lint (`no-cycle`)                                                    |
 | Business layers know no HTTP; only repository talks to the DB (§3) | lint (per-file restricted imports)                                   |
 | Calls go one way inside a module (§3)                              | lint (per-file restricted imports)                                   |
+| Repositories query on the open transaction (§6)                    | lint (Node: `connectionFor(db)` only)                                |
 | Domain is pure (§3)                                                | lint (domain may import only model, type, const, core/error, shared) |
 | `core` holds no rules (§2)                                         | review, using the core test                                          |
 | Only the owner writes a table (§5)                                 | review                                                               |

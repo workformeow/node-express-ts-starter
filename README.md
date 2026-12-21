@@ -125,6 +125,7 @@ src/
   app.ts        createApp(): middleware + routes + error handler
   main.ts       entry point: startServer
   routes.ts     mounts every module router
+  tables.ts     creates every module's tables, referenced first
 ```
 
 ## Contributing
