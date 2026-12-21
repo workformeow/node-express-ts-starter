@@ -17,13 +17,13 @@ Table `projects`, owned by this module.
 
 ## Rules
 
-| Id     | Rule                                                                                | Where                | Error                   |
-| ------ | ----------------------------------------------------------------------------------- | -------------------- | ----------------------- |
-| **P1** | `name` is required, trimmed, at most 100 characters.                                | schema               | 422                     |
-| **P2** | `name` is unique, ignoring case.                                                    | service + repository | 409 `ConflictError`     |
-| **P3** | An archived project is read-only: it can't be renamed and takes no new todos.       | domain               | 422 `BusinessRuleError` |
-| **P4** | Archiving is one-way in the starter (no unarchive endpoint).                        | routes               | —                       |
-| **P5** | Deleting a project publishes `project.deleted`; subscribers clean up what they own. | service              | —                       |
+| Id     | Rule                                                                                                                                                 | Where                | Error                   |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ----------------------- |
+| **P1** | `name` is required, trimmed, at most 100 characters.                                                                                                 | schema               | 422                     |
+| **P2** | `name` is unique, ignoring case.                                                                                                                     | service + repository | 409 `ConflictError`     |
+| **P3** | An archived project is read-only: it can't be renamed and takes no new todos.                                                                        | domain               | 422 `BusinessRuleError` |
+| **P4** | Archiving is one-way in the starter (no unarchive endpoint).                                                                                         | routes               | —                       |
+| **P5** | Deleting a project publishes `project.deleted` in the same transaction; subscribers clean up what they own, and any failure rolls the deletion back. | service              | —                       |
 
 ## Public API (`@/modules/project`)
 
@@ -32,7 +32,8 @@ Table `projects`, owned by this module.
 | `projectRouter`  | `routes.ts`                                                        |
 | `projectService` | `getById(id)`, `getOpenById(id)` (throws 404 / P3), used by `todo` |
 | `Project`        | model type                                                         |
-| `ProjectEvents`  | `project.deleted: { projectId }`                                   |
+| `ProjectEvents`  | type: `project.deleted: { projectId }`                             |
+| `projectEvents`  | the module's bus: `todo` subscribes to `project.deleted`           |
 
 ## Endpoints
 

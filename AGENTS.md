@@ -2,7 +2,7 @@
 
 Rules for AI assistants (and humans) working in this repo. The pattern itself (modules, public APIs, ownership, events, test layers) is language-neutral and lives in [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): read it first. This file holds the Node/TypeScript rules and the _why_ the code can't show, pointing at real files. Docs are updated **before** code (see [`CONTRIBUTING.md`](./CONTRIBUTING.md)); if docs and code disagree after a PR, fix them in that PR.
 
-> **Status: migrating to a modular monolith.** This file describes the target. Until a [ROADMAP](./docs/ROADMAP.md) step lands, the code still has the old shape for it: no `core/events` (007), no `project` module (008). Follow the target for new code; leave old code to its step.
+> **Status: migrating to a modular monolith.** This file describes the target. Until a [ROADMAP](./docs/ROADMAP.md) step lands, the code still has the old shape for it: no `project` module (008). Follow the target for new code; leave old code to its step.
 
 ## 1. Project
 
@@ -18,9 +18,9 @@ REST API starter: **Node.js 26 (ESM) + Express 5 + TypeScript 6**, Zod (env + re
 src/
   core/        # mechanisms only, no module's rules (ARCHITECTURE §2, "the core test")
     config/    #   env.ts (load .env + Zod), options.ts (cors/helmet/rate-limit)
-    database/  #   node:sqlite connection + createTables(db, ...ddls); knows no table
+    database/  #   node:sqlite connection, createTables(db, ...ddls), withTransaction(db, work); knows no table
     error/     #   AppError + domain errors (no Express: domain and services import these)
-    events/    #   typed in-process event bus (publish is awaited; modules subscribe in index.ts)
+    events/    #   createEventBus<Events>(): typed in-process bus; each publishing module creates its own
     http/      #   Express middleware: validateRequest, requestLogger, notFoundHandler, errorHandler
     logger/    #   Winston (no Express)
     server/    #   startServer + graceful shutdown (onShutdown)
@@ -69,7 +69,8 @@ The "Must NOT import" column is lint-enforced: one `restrictImports(files, ...ba
 
 - **Public API only:** `import { projectService } from '@/modules/project'`, never `@/modules/project/*` (lint). `index.ts` exports the router, the service (only if another module calls it), and types. Never the repository or controller.
 - **Call down** for data or checks: `todo` calls `projectService.getOpenById(projectId)`; `project` never imports `todo`. Keep the graph in ARCHITECTURE §6 current when you add an edge.
-- **Notify up with events**: `project` publishes `project.deleted` (declared in `project.events.ts`); `todo`'s `index.ts` subscribes and deletes its todos. Event names are `<module>.<past-tense>`, payloads hold ids/facts, not objects.
+- **Notify up with events**: `project.events.ts` declares `type ProjectEvents = { 'project.deleted': { projectId: string } }` (a `type`, not an `interface`, so it fits the bus's map type); `project/index.ts` creates and exports `projectEvents = createEventBus<ProjectEvents>()` and passes it to its service, which publishes; `todo/index.ts` calls `projectEvents.subscribe('project.deleted', …)` and deletes its todos. `project` never imports `todo`. Event names are `<module>.<past-tense>`, payloads hold ids/facts, not objects. `publish` awaits each subscriber in order and rejects if one throws.
+- **Writes that span modules run in one transaction.** `index.ts` injects `transaction: (work) => withTransaction(db, work)` (a `TransactionRunner`) into the publishing service; the use case does `transaction(async (tx) => { … createProjectRepository(tx) …; await projectEvents.publish('project.deleted', { projectId }, { tx }) })`, and subscribers build their repositories on `tx`. A throw anywhere rolls back all of it. `withTransaction` joins an outer transaction instead of nesting. Business layers may name `Transaction`/`TransactionRunner` with `import type` from `@/core/database` (`NO_DB` has `allowTypeImports`); they never import the connection. Keep a transaction's work to DB calls: `node:sqlite` is synchronous, so nothing else runs on the shared connection meanwhile, which stops being true if the work awaits real I/O. On Postgres, `withTransaction` takes a client from the pool for `tx`, and the modules stay unchanged.
 - **Write** a table only in its owner's repository. **Read** through the owner's API; a `JOIN` on another module's table is allowed only for a read the API can't serve efficiently, with a comment saying so.
 - `import/no-cycle` fails the lint on a cycle. Fix it with a call-down, an event, or a new module (ARCHITECTURE §6), **never by moving the rule to `core`**.
 
@@ -146,11 +147,11 @@ The layers and what each proves: ARCHITECTURE §8. Node specifics:
 - `<name>.test.ts` next to the file. One `describe` per export (e2e: per module API, e.g. `'todos API'`), one `it` per behavior, **named by outcome and prefixed with the rule id** when it covers one: `it('T3: refuses a todo for an archived project')`. Arrange / Act / Assert, no loops or branches in a test.
 - **Domain:** plain unit tests, no DB. Every rule and branch of `<module>.domain.ts`; this is where coverage should be highest.
 - **Real repository, fresh DB per test.** Repository, service and HTTP tests run the real `create<Module>Repository` against the production engine, isolated per test. No hand-written fake repository and no storage mocks: a fake re-implements the SQL, drifts from it, and can't catch what the DB enforces (unique, FK, types, transactions). Tests call `createTestDb(...tables)` from `@/core/testing` with the tables they need, the referenced ones first (`createTestDb(TODO_TABLE)`; later `createTestDb(PROJECT_TABLE, TODO_TABLE)`), so a test states its schema; only `core/testing/db.ts` knows the engine. It uses SQLite `:memory:` here, a convenience of SQLite, not the rule. For Postgres, MySQL, …, rewrite that file only: a disposable real DB (Testcontainers locally, a service container in CI). Run migrations once in `globalSetup`; isolate each test with a transaction rolled back in `afterEach` (pass the tx handle to `create<Module>Repository(tx)`, which is why repositories take the connection) or by truncating tables. Use one DB/schema per Vitest worker (`VITEST_POOL_ID`) so files can run in parallel. Don't substitute an emulator (e.g. `pg-mem`): it isn't Postgres.
-- **Other modules are real, not mocked.** A `todo` service test builds `projectService` on the same fresh DB and a fresh event bus. Don't re-test `project`'s rules there; test that `todo` reacts to them.
+- **Other modules are real, not mocked.** A `todo` service test builds `projectService` on the same fresh DB; a test that needs events makes a fresh bus with `createEventBus<ProjectEvents>()`, never the app's `projectEvents`. Don't re-test `project`'s rules there; test that `todo` reacts to them.
 - **Stub only what the DB can't produce** (e.g. the driver throwing): a `vi.fn()` for that one method, inside that one test.
 - **Builders over raw SQL:** seed through the repository or a `<module>.fixture.ts` builder with defaults (`makeProject(repo, { archived: true })`), so a test shows only the values that matter.
 - **Repositories:** cover row mapping and the `null`/`false` signals. See `todo.repository.test.ts`.
-- **Services:** wire on a fresh DB (`createTodoService({ todoRepo: createTodoRepository(db), projectService, events })`). Every function the module's `index.ts` exports needs a test: other modules depend on it. See `todo.service.test.ts`.
+- **Services:** wire on a fresh DB (`createTodoService({ todoRepo: createTodoRepository(db), projectService })`; a publisher also gets `events: createEventBus<ProjectEvents>()`). Every function the module's `index.ts` exports needs a test: other modules depend on it. See `todo.service.test.ts`.
 - **Events:** test the publisher (the event is published with the right payload) and the subscriber (its reaction) separately; the e2e covers them together.
 - **HTTP:** build an isolated app per test (`express()` + `express.json()` + router on a fresh repo + `errorHandler`). See `buildApp` in `todo.controller.test.ts`.
 - **E2E:** `<module>.e2e.test.ts` runs one main journey (create → … → delete) through the real `createApp()`, so it catches what isolated tests can't: a router not mounted, wrong wiring, a missing subscription, middleware order. `app.test.ts` covers app-level wiring only (`/health`, malformed JSON → 400). Keep e2e to the happy path; edge cases belong in controller tests. It uses the app's own connection, so it must not assume an empty DB: create its own data, use the ids the API returns, and never assert whole-table counts. Then it runs unchanged on any engine; only the test env changes.
