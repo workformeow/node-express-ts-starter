@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Todo } from '@/core/database/models'
+import type { Todo } from './todo.model'
 import type { NewTodo, TodoChanges } from './todo.type'
 import type { DatabaseSync } from 'node:sqlite'
 
