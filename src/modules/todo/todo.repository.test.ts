@@ -1,148 +1,146 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { createTestDb } from '@/core/testing'
+import { createProjectModule, PROJECT_TABLE } from '@/modules/project'
 import { TODO_TABLE } from './todo.model'
 import { createTodoRepository } from './todo.repository'
 import type { Todo } from './todo.model'
-import type { NewTodo } from './todo.type'
 
-const makeRepo = () => {
-  const db = createTestDb(TODO_TABLE)
-  const todoRepo = createTodoRepository(db)
-
-  return todoRepo
-}
 const MISSING_ID = 'missing-id'
 
+// A repo on a fresh DB, plus two projects to file todos under
+const setup = async () => {
+  const db = createTestDb(PROJECT_TABLE, TODO_TABLE)
+  const { projectService } = createProjectModule(db)
+  const home = await projectService.create({ name: 'Home' })
+  const work = await projectService.create({ name: 'Work' })
+
+  return { db, repo: createTodoRepository(db), home, work }
+}
+
 describe('createTodoRepository', () => {
-  it('creates an undone todo with a UUID', async () => {
-    const newTodo: NewTodo = {
-      title: 'Buy milk',
-    }
-    const repo = makeRepo()
-    const todo = await repo.create(newTodo)
+  it('creates an undone todo with a UUID in its project', async () => {
+    const { repo, home } = await setup()
+
+    const todo = await repo.create({ projectId: home.id, title: 'Buy milk' })
 
     expect(z.uuid().safeParse(todo.id).success).toBe(true)
-    expect(todo.title).toBe('Buy milk')
-    expect(todo.done).toBe(false)
+    expect(todo).toMatchObject({ projectId: home.id, title: 'Buy milk', done: false })
     expect(todo.createdAt).toBeInstanceOf(Date)
   })
 
   it('reads a stored todo back by id', async () => {
-    const newTodo: NewTodo = {
-      title: 'Buy milk',
-    }
-    const repo = makeRepo()
+    const { repo, home } = await setup()
 
-    const todo = await repo.create(newTodo)
-    const foundTodo = await repo.findById(todo.id)
+    const todo = await repo.create({ projectId: home.id, title: 'Buy milk' })
 
-    expect(foundTodo).toEqual(todo)
+    await expect(repo.findById(todo.id)).resolves.toEqual(todo)
   })
 
   it('returns an empty list when there are no todos', async () => {
-    const repo = makeRepo()
+    const { repo } = await setup()
+
+    await expect(repo.findAll()).resolves.toEqual([])
+  })
+
+  it('lists every stored todo without a filter', async () => {
+    const { repo, home, work } = await setup()
+    await repo.create({ projectId: home.id, title: 'Buy milk' })
+    await repo.create({ projectId: work.id, title: 'Ship it' })
+
     const todos: Todo[] = await repo.findAll()
 
-    expect(todos).toEqual([])
+    expect(todos.map((todo) => todo.title)).toEqual(['Buy milk', 'Ship it'])
   })
 
-  it('lists every stored todo', async () => {
-    const repo = makeRepo()
+  it("lists only one project's todos when filtered by projectId", async () => {
+    const { repo, home, work } = await setup()
+    await repo.create({ projectId: home.id, title: 'Buy milk' })
+    await repo.create({ projectId: work.id, title: 'Ship it' })
 
-    await repo.create({ title: 'Buy milk' })
-    await repo.create({ title: 'Implement Go' })
+    const todos = await repo.findAll({ projectId: work.id })
 
-    const todos: Todo[] = await repo.findAll()
-    const titles = todos.map((todo) => todo.title)
-
-    expect(titles).toEqual(['Buy milk', 'Implement Go'])
+    expect(todos.map((todo) => todo.title)).toEqual(['Ship it'])
   })
 
-  it('finds a todo by title', async () => {
-    const repo = makeRepo()
+  it('T2: finds a todo by title within its project only', async () => {
+    const { repo, home, work } = await setup()
+    const todo = await repo.create({ projectId: home.id, title: 'Buy milk' })
 
-    const newTodo = await repo.create({ title: 'Buy milk' })
-    const todo = await repo.findByTitle('Buy milk')
-
-    expect(todo).toEqual(newTodo)
+    await expect(repo.findByTitle(home.id, 'Buy milk')).resolves.toEqual(todo)
+    await expect(repo.findByTitle(work.id, 'Buy milk')).resolves.toBeNull()
   })
 
-  it('returns null when no todo matches by Id', async () => {
-    const repo = makeRepo()
+  it('returns null when no todo matches by id', async () => {
+    const { repo } = await setup()
 
-    await repo.create({ title: 'Buy milk' })
-    const todo = await repo.findById(MISSING_ID)
-
-    expect(todo).toBeNull()
-  })
-
-  it('returns null when no todo matches by title', async () => {
-    const repo = makeRepo()
-
-    await repo.create({ title: 'Buy milk' })
-    const todo = await repo.findByTitle('Implement Go')
-
-    expect(todo).toBeNull()
+    await expect(repo.findById(MISSING_ID)).resolves.toBeNull()
   })
 
   it('changes the title and keeps done', async () => {
-    const repo = makeRepo()
+    const { repo, home } = await setup()
+    const todo = await repo.create({ projectId: home.id, title: 'Buy milk' })
 
-    const newTodo = await repo.create({ title: 'Buy milk' })
-    const changes = await repo.update(newTodo.id, { title: 'Implement Go' })
+    const updated = await repo.update(todo.id, { title: 'Buy oat milk' })
 
-    expect(changes?.title).toBe('Implement Go')
-    expect(changes?.done).toBe(false)
+    expect(updated).toMatchObject({ title: 'Buy oat milk', done: false })
   })
 
   it('changes done and keeps the title', async () => {
-    const repo = makeRepo()
+    const { repo, home } = await setup()
+    const todo = await repo.create({ projectId: home.id, title: 'Buy milk' })
 
-    const newTodo = await repo.create({ title: 'Buy milk' })
-    const changes = await repo.update(newTodo.id, { done: true })
+    const updated = await repo.update(todo.id, { done: true })
 
-    expect(changes?.title).toBe('Buy milk')
-    expect(changes?.done).toBe(true)
+    expect(updated).toMatchObject({ title: 'Buy milk', done: true })
   })
 
   it('returns null when updating a missing todo', async () => {
-    const repo = makeRepo()
+    const { repo } = await setup()
 
-    await repo.create({ title: 'Buy milk' })
-    const changes = await repo.update(MISSING_ID, { done: true })
-
-    expect(changes).toBeNull()
+    await expect(repo.update(MISSING_ID, { done: true })).resolves.toBeNull()
   })
 
   it('removes a todo and returns true', async () => {
-    const repo = makeRepo()
+    const { repo, home } = await setup()
+    const todo = await repo.create({ projectId: home.id, title: 'Buy milk' })
 
-    const newTodo = await repo.create({ title: 'Buy milk' })
-    const changes = await repo.remove(newTodo.id)
-    const todo = await repo.findById(newTodo.id)
-
-    expect(changes).toBe(true)
-    expect(todo).toBeNull()
+    await expect(repo.remove(todo.id)).resolves.toBe(true)
+    await expect(repo.findById(todo.id)).resolves.toBeNull()
   })
 
   it('returns false when removing a missing todo', async () => {
-    const repo = makeRepo()
+    const { repo } = await setup()
 
-    await repo.create({ title: 'Buy milk' })
-    const changes = await repo.remove(MISSING_ID)
+    await expect(repo.remove(MISSING_ID)).resolves.toBe(false)
+  })
 
-    expect(changes).toBe(false)
+  it("T5: removes only one project's todos and returns how many", async () => {
+    const { repo, home, work } = await setup()
+    await repo.create({ projectId: home.id, title: 'Buy milk' })
+    await repo.create({ projectId: home.id, title: 'Water plants' })
+    await repo.create({ projectId: work.id, title: 'Ship it' })
+
+    const removed = await repo.removeByProject(home.id)
+
+    expect(removed).toBe(2)
+    expect((await repo.findAll()).map((todo) => todo.title)).toEqual(['Ship it'])
+  })
+
+  it('refuses a todo whose project does not exist (foreign key)', async () => {
+    const { repo } = await setup()
+
+    await expect(repo.create({ projectId: MISSING_ID, title: 'Orphan' })).rejects.toThrow(
+      /FOREIGN KEY/
+    )
   })
 
   it('stores titles with quotes as plain text', async () => {
-    const repo = makeRepo()
+    const { repo, home } = await setup()
     const title = `"O'Brien's list"`
 
-    const newTodo = await repo.create({ title })
-    const todo = await repo.findByTitle(title)
+    const todo = await repo.create({ projectId: home.id, title })
 
-    expect(newTodo.title).toBe(title)
-    expect(todo).toEqual(newTodo)
+    await expect(repo.findByTitle(home.id, title)).resolves.toEqual(todo)
   })
 })

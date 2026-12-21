@@ -4,8 +4,6 @@ A **modular monolith**: one deployable app, split into modules that own their da
 
 This file is **language-neutral**: it is the pattern the Node, Python and Go starters share. Language rules (file suffixes, lint config, test tools) live in each repo's `AGENTS.md`. Why we chose this: [ADR 0001](./adr/0001-modular-monolith.md).
 
-> **Status:** this describes the target. Steps not yet in the code are tracked in [ROADMAP.md](./ROADMAP.md).
-
 ## 1. Vocabulary
 
 | Term             | Meaning                                                                                                                      |
@@ -52,7 +50,7 @@ Same file roles in every language. Names below are the Node ones; see §9 for Py
 | ---------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `<m>.model`      | the table (DDL) and the model type: the module's stored shape                                              | nothing                                                    |
 | `<m>.type`       | shapes derived from the model (`NewTodo`, `TodoChanges`)                                                   | model                                                      |
-| `<m>.domain`     | **pure** rules: decide, compute, throw domain errors. No I/O.                                              | model, type, core/error, shared                            |
+| `<m>.domain`     | **pure** rules: decide, compute, throw domain errors. No I/O.                                              | model, type, const (messages), core/error, shared          |
 | `<m>.service`    | use cases: load → domain → save → publish                                                                  | domain, repository, other modules' public API, core/events |
 | `<m>.repository` | all SQL of the module; maps rows ↔ models; returns `null`/`false` for "not found"                          | model, DB driver                                           |
 | `<m>.schema`     | request validation per route (`params`/`query`/`body`)                                                     | shared                                                     |
@@ -82,7 +80,9 @@ The public API is a contract. It exports:
 
 - the **router** (for `app` to mount),
 - the **service** (or chosen functions of it) other modules may call,
-- **types** callers need (model, input shapes, event payloads).
+- **types** callers need (model, input shapes, event payloads),
+- the module's **bus**, if it publishes events,
+- a **factory** that wires the whole module onto a given DB (`createProjectModule(db)`) and its table DDL, so another module's tests can run it for real on a test DB. The app instance is that factory called on the app DB.
 
 It never exports the repository, the controller, or internal helpers. Another module needs data → it calls the owner's service, which keeps the owner's rules (soft delete, access, archive) in one place.
 
@@ -91,7 +91,7 @@ It never exports the repository, the controller, or internal helpers. Another mo
 - Every table has **exactly one owner** module; the DDL lives in that module's `model` file.
 - **Only the owner writes** its tables.
 - **Reads** go through the owner's public API. A repository may `JOIN` another module's table only for a read the API can't serve efficiently (a report, a list page); say so in a comment. Never apply the other module's rules by hand in that join: if you need them, call its API.
-- Foreign keys across modules are fine (the DB enforces integrity), but the referenced module must be **below** the referencing one in the dependency graph (§6).
+- Foreign keys across modules are fine (the DB enforces integrity), but the referenced module must be **below** the referencing one in the dependency graph (§6). Make them **deferred** (checked at commit): the owner of the parent deletes it, subscribers delete their children in the same transaction (§6), and a forgotten subscriber makes the commit fail instead of leaving orphans.
 - `core/database` holds only the connection and a generic runner (`createTables(db, ...ddls)`, later migrations). It knows no table: each module's entry file creates its own, and because a module loads the modules it depends on first, referenced tables exist before referencing ones.
 
 ## 6. Between modules
@@ -158,13 +158,13 @@ Each test layer has one job. Together they cover every rule without testing anyt
 
 ## 10. How each rule is enforced
 
-| Rule                                                               | Enforced by                                                   |
-| ------------------------------------------------------------------ | ------------------------------------------------------------- |
-| Layer directions (§2)                                              | lint (restricted imports)                                     |
-| No import of another module's internals (§4)                       | lint (restricted imports)                                     |
-| No cycles between modules (§6)                                     | lint (`no-cycle`)                                             |
-| Business layers know no HTTP; only repository talks to the DB (§3) | lint (per-file restricted imports)                            |
-| Domain is pure (§3)                                                | lint (domain may import only model, type, core/error, shared) |
-| `core` holds no rules (§2)                                         | review, using the core test                                   |
-| Only the owner writes a table (§5)                                 | review                                                        |
-| Docs change with the code                                          | CI (`docs` job) + PR template                                 |
+| Rule                                                               | Enforced by                                                          |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Layer directions (§2)                                              | lint (restricted imports)                                            |
+| No import of another module's internals (§4)                       | lint (restricted imports)                                            |
+| No cycles between modules (§6)                                     | lint (`no-cycle`)                                                    |
+| Business layers know no HTTP; only repository talks to the DB (§3) | lint (per-file restricted imports)                                   |
+| Domain is pure (§3)                                                | lint (domain may import only model, type, const, core/error, shared) |
+| `core` holds no rules (§2)                                         | review, using the core test                                          |
+| Only the owner writes a table (§5)                                 | review                                                               |
+| Docs change with the code                                          | CI (`docs` job) + PR template                                        |

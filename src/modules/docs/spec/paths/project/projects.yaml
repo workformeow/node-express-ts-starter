@@ -1,0 +1,35 @@
+get:
+  tags:
+    - Project
+  summary: List projects
+  operationId: listProjects
+  responses:
+    '200':
+      description: Every project, oldest first
+      content:
+        application/json:
+          schema:
+            $ref: '../../components/models/project-list-response.schema.yaml'
+
+post:
+  tags:
+    - Project
+  summary: Create a project
+  operationId: createProject
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../../components/models/project-name.schema.yaml'
+  responses:
+    '201':
+      description: The created project
+      content:
+        application/json:
+          schema:
+            $ref: '../../components/models/project-response.schema.yaml'
+    '409':
+      $ref: '../../components/responses/error.response.yaml'
+    '422':
+      $ref: '../../components/responses/error.response.yaml'

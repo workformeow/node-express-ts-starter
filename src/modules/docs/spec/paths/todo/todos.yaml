@@ -3,6 +3,14 @@ get:
     - Todo
   summary: List todos
   operationId: listTodos
+  parameters:
+    - name: projectId
+      in: query
+      required: false
+      description: Only this project's todos
+      schema:
+        type: string
+        format: uuid
   responses:
     '200':
       description: Every todo
@@ -10,6 +18,8 @@ get:
         application/json:
           schema:
             $ref: '../../components/models/todo-list-response.schema.yaml'
+    '422':
+      $ref: '../../components/responses/error.response.yaml'
 
 post:
   tags:
@@ -29,6 +39,8 @@ post:
         application/json:
           schema:
             $ref: '../../components/models/todo-response.schema.yaml'
+    '404':
+      $ref: '../../components/responses/error.response.yaml'
     '409':
       $ref: '../../components/responses/error.response.yaml'
     '422':

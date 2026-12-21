@@ -14,12 +14,20 @@ servers:
 tags:
   - name: Health
     description: Service health checks
+  - name: Project
+    description: Groups todos; deleting one deletes its todos
   - name: Todo
     description: Reference module (in-memory, resets on restart)
 
 paths:
   /health:
     $ref: './paths/health/health.yaml'
+  /projects:
+    $ref: './paths/project/projects.yaml'
+  /projects/{id}:
+    $ref: './paths/project/project-by-id.yaml'
+  /projects/{id}/archive:
+    $ref: './paths/project/project-archive.yaml'
   /todos:
     $ref: './paths/todo/todos.yaml'
   /todos/{id}:
@@ -33,6 +41,10 @@ components:
       $ref: './components/models/health.schema.yaml'
     Error:
       $ref: './components/models/error.schema.yaml'
+    Project:
+      $ref: './components/models/project.schema.yaml'
+    ProjectNameRequest:
+      $ref: './components/models/project-name.schema.yaml'
     Todo:
       $ref: './components/models/todo.schema.yaml'
     CreateTodoRequest:

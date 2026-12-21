@@ -6,7 +6,7 @@ A REST API starter shaped as a **modular monolith**: one app split into modules 
 
 > Working with an AI assistant? It should read [`AGENTS.md`](./AGENTS.md) first — the conventions and the recipe for adding a module.
 >
-> **Migrating:** the docs describe the target; [`docs/ROADMAP.md`](./docs/ROADMAP.md) lists the steps still on their way into the code.
+> How the starter got here, step by step: [`docs/ROADMAP.md`](./docs/ROADMAP.md).
 
 ## Getting Started
 
@@ -58,18 +58,24 @@ Loaded from `.env` if present (`process.loadEnvFile()`), never overriding variab
 
 ## API
 
-| Method   | Path                | Success | Errors                    |
-| -------- | ------------------- | ------- | ------------------------- |
-| `GET`    | `/health`           | 200     | —                         |
-| `GET`    | `/todos`            | 200     | —                         |
-| `POST`   | `/todos`            | 201     | 409 duplicate, 422 blank  |
-| `GET`    | `/todos/:id`        | 200     | 404, 422 id is not a UUID |
-| `PATCH`  | `/todos/:id/toggle` | 200     | 404, 422 id is not a UUID |
-| `DELETE` | `/todos/:id`        | 200     | 404, 422 id is not a UUID |
+| Method   | Path                    | Success | Errors                                                               |
+| -------- | ----------------------- | ------- | -------------------------------------------------------------------- |
+| `GET`    | `/health`               | 200     | —                                                                    |
+| `GET`    | `/projects`             | 200     | —                                                                    |
+| `POST`   | `/projects`             | 201     | 409 duplicate name, 422                                              |
+| `GET`    | `/projects/:id`         | 200     | 404, 422                                                             |
+| `PATCH`  | `/projects/:id`         | 200     | 404, 409, 422 archived                                               |
+| `PATCH`  | `/projects/:id/archive` | 200     | 404, 422                                                             |
+| `DELETE` | `/projects/:id`         | 200     | 404, 422 (its todos go too)                                          |
+| `GET`    | `/todos?projectId=`     | 200     | 422                                                                  |
+| `POST`   | `/todos`                | 201     | 404 project, 409 duplicate in project, 422 blank or archived project |
+| `GET`    | `/todos/:id`            | 200     | 404, 422 id is not a UUID                                            |
+| `PATCH`  | `/todos/:id/toggle`     | 200     | 404, 422 id is not a UUID                                            |
+| `DELETE` | `/todos/:id`            | 200     | 404, 422 id is not a UUID                                            |
 
-Planned in step 008: `/projects` (CRUD + archive) and `projectId` on todos. Rules and endpoints per module: [`docs/modules/`](./docs/modules/).
+A todo belongs to one project. Rules and endpoints per module: [`docs/modules/`](./docs/modules/).
 
-Every response is `{ "message": "...", "timestamp": "ISO-8601", "data": … }`. Todos live in an in-memory SQLite DB and reset on restart.
+Every response is `{ "message": "...", "timestamp": "ISO-8601", "data": … }`. Data lives in an in-memory SQLite DB and resets on restart.
 
 **Docs:** `GET /docs` (Scalar UI, can send test requests) and `GET /docs/openapi.json`. The spec lives in `src/modules/docs/spec/` (`openapi.yaml` + `paths/` + `components/`); import the JSON into Postman to get a collection.
 

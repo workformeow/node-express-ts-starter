@@ -57,10 +57,10 @@ const DOMAIN_ONLY = {
     // no bare '@/core' here: gitignore-style can't un-ban a file under a banned folder
     ...['@/core/*', '!@/core/error'],
     ...['@/modules', '@/modules/*'],
-    ...['./*', '!./*.model', '!./*.type'],
+    ...['./*', '!./*.model', '!./*.type', '!./*.const'],
     ...['express', 'node:*'],
   ],
-  message: 'Domain is pure: import only ./<m>.model, ./<m>.type, @/core/error and @/shared.',
+  message: 'Domain is pure: import only ./<m>.model, .type, .const, @/core/error and @/shared.',
 }
 const MODEL_ONLY = {
   group: ['@/core', '@/core/*', '@/modules', '@/modules/*', './*', 'express', 'node:*'],

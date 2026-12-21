@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { Todo } from './todo.model'
-import type { NewTodo, TodoChanges } from './todo.type'
+import type { NewTodo, TodoChanges, TodoFilter } from './todo.type'
 import type { DatabaseSync } from 'node:sqlite'
 
 type TodoRow = {
   id: string
+  projectId: string
   title: string
   done: number
   createdAt: string
@@ -12,15 +13,17 @@ type TodoRow = {
 
 const mapTodo = (row: TodoRow): Todo => ({
   id: row.id,
+  projectId: row.projectId,
   title: row.title,
   done: row.done === 1,
   createdAt: new Date(row.createdAt),
 })
 
 export const createTodoRepository = (db: DatabaseSync) => {
-  const findAll = async (): Promise<Todo[]> => {
-    const query = 'SELECT * FROM todos'
-    const rows = db.prepare(query).all() as TodoRow[] | []
+  // {} → every todo; { projectId } → that project's todos
+  const findAll = async ({ projectId }: TodoFilter = {}): Promise<Todo[]> => {
+    const query = 'SELECT * FROM todos WHERE (? IS NULL OR projectId = ?) ORDER BY createdAt'
+    const rows = db.prepare(query).all(projectId ?? null, projectId ?? null) as TodoRow[]
     return rows.map(mapTodo)
   }
 
@@ -30,15 +33,19 @@ export const createTodoRepository = (db: DatabaseSync) => {
     return row ? mapTodo(row) : null
   }
 
-  const findByTitle = async (title: string): Promise<Todo | null> => {
-    const query = 'SELECT * FROM todos WHERE title = ?'
-    const row = db.prepare(query).get(title) as TodoRow | undefined
+  // T2: titles are unique per project
+  const findByTitle = async (projectId: string, title: string): Promise<Todo | null> => {
+    const query = 'SELECT * FROM todos WHERE projectId = ? AND title = ?'
+    const row = db.prepare(query).get(projectId, title) as TodoRow | undefined
     return row ? mapTodo(row) : null
   }
 
-  const create = async ({ title }: NewTodo): Promise<Todo> => {
-    const query = 'INSERT INTO todos (id, title, createdAt) VALUES (?, ?, ?) RETURNING *'
-    const row = db.prepare(query).get(randomUUID(), title, new Date().toISOString()) as TodoRow
+  const create = async ({ projectId, title }: NewTodo): Promise<Todo> => {
+    const query =
+      'INSERT INTO todos (id, projectId, title, createdAt) VALUES (?, ?, ?, ?) RETURNING *'
+    const row = db
+      .prepare(query)
+      .get(randomUUID(), projectId, title, new Date().toISOString()) as TodoRow
     return mapTodo(row)
   }
 
@@ -59,14 +66,15 @@ export const createTodoRepository = (db: DatabaseSync) => {
     return result.changes > 0
   }
 
-  return {
-    findAll,
-    findById,
-    findByTitle,
-    create,
-    update,
-    remove,
+  // T5: deletes a project's todos; returns how many
+  const removeByProject = async (projectId: string): Promise<number> => {
+    const query = 'DELETE FROM todos WHERE projectId = ?'
+    const result = db.prepare(query).run(projectId)
+
+    return Number(result.changes)
   }
+
+  return { findAll, findById, findByTitle, create, update, remove, removeByProject }
 }
 
 export type TodoRepository = ReturnType<typeof createTodoRepository>

@@ -1,13 +1,13 @@
 import { HttpStatus, SUCCESS } from '@/shared/consts'
 import { createResponse } from '@/shared/utils'
 import type { Todo } from './todo.model'
-import type { CreateTodoInput, TodoIdParams } from './todo.schema'
+import type { CreateTodoInput, TodoIdParams, TodoListQuery } from './todo.schema'
 import type { TodoService } from './todo.service'
 import type { Request, Response } from 'express'
 
 export const createTodoController = (todoService: TodoService) => {
-  const list = async (_req: Request, res: Response) => {
-    const data: Todo[] = await todoService.list()
+  const list = async (req: Request<unknown, unknown, unknown, TodoListQuery>, res: Response) => {
+    const data: Todo[] = await todoService.list(req.query)
     const response = createResponse(SUCCESS.list('todos'), data)
     res.status(HttpStatus.OK).json(response)
   }
