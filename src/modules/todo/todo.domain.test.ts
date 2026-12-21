@@ -5,6 +5,7 @@ import type { Todo } from './todo.model'
 
 const makeTodo = (fields: Partial<Todo> = {}): Todo => ({
   id: '00000000-0000-4000-8000-000000000001',
+  projectId: '00000000-0000-4000-8000-0000000000aa',
   title: 'Buy milk',
   done: false,
   createdAt: new Date(0),

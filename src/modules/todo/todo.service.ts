@@ -1,14 +1,16 @@
 import { NotFoundError } from '@/core/error'
+import type { ProjectService } from '@/modules/project'
 import * as todoDomain from './todo.domain'
 import type { Todo } from './todo.model'
 import type { TodoRepository } from './todo.repository'
-import type { NewTodo } from './todo.type'
+import type { NewTodo, TodoFilter } from './todo.type'
 
 export interface TodoServiceDeps {
   todoRepo: TodoRepository
+  projectService: Pick<ProjectService, 'getOpenById'>
 }
 
-export const createTodoService = ({ todoRepo }: TodoServiceDeps) => {
+export const createTodoService = ({ todoRepo, projectService }: TodoServiceDeps) => {
   const getById = async (id: string) => {
     const todo = await todoRepo.findById(id)
     if (!todo) throw new NotFoundError('Todo', { id })
@@ -16,10 +18,12 @@ export const createTodoService = ({ todoRepo }: TodoServiceDeps) => {
     return todo
   }
 
-  const list = async (): Promise<Todo[]> => todoRepo.findAll()
+  const list = async (filter: TodoFilter = {}): Promise<Todo[]> => todoRepo.findAll(filter)
 
   const create = async (data: NewTodo) => {
-    todoDomain.assertTitleFree(data.title, await todoRepo.findByTitle(data.title))
+    await projectService.getOpenById(data.projectId) // T3: 404, or 422 if archived (P3)
+    const match = await todoRepo.findByTitle(data.projectId, data.title)
+    todoDomain.assertTitleFree(data.title, match)
 
     return todoRepo.create(data)
   }
