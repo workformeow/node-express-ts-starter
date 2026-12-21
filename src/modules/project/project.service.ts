@@ -2,7 +2,6 @@ import type { TransactionRunner } from '@/core/database'
 import { NotFoundError } from '@/core/error'
 import type { EventBus } from '@/core/events'
 import * as projectDomain from './project.domain'
-import { createProjectRepository } from './project.repository'
 import type { ProjectEvents } from './project.events'
 import type { Project } from './project.model'
 import type { ProjectRepository } from './project.repository'
@@ -14,12 +13,14 @@ export interface ProjectServiceDeps {
   transaction: TransactionRunner
 }
 
+const notFound = (id: string) => new NotFoundError('Project', { id })
+
 export const createProjectService = ({ projectRepo, events, transaction }: ProjectServiceDeps) => {
   const list = async (): Promise<Project[]> => projectRepo.findAll()
 
   const getById = async (id: string): Promise<Project> => {
     const project = await projectRepo.findById(id)
-    if (!project) throw new NotFoundError('Project', { id })
+    if (!project) throw notFound(id)
 
     return project
   }
@@ -39,30 +40,29 @@ export const createProjectService = ({ projectRepo, events, transaction }: Proje
   }
 
   const rename = async (id: string, name: string): Promise<Project> => {
-    const project = await getOpenById(id)
-    projectDomain.assertNameFree(name, await projectRepo.findByName(name), project.id)
+    await getOpenById(id)
+    projectDomain.assertNameFree(name, await projectRepo.findByName(name), id)
 
     const updated = await projectRepo.update(id, { name })
-    if (!updated) throw new NotFoundError('Project', { id })
+    if (!updated) throw notFound(id)
 
     return updated
   }
 
   const archive = async (id: string): Promise<Project> => {
-    await getById(id)
     const updated = await projectRepo.update(id, projectDomain.archive())
-    if (!updated) throw new NotFoundError('Project', { id })
+    if (!updated) throw notFound(id)
 
     return updated
   }
 
   // P5: the delete and every subscriber's cleanup commit or roll back together
   const remove = async (id: string) =>
-    transaction(async (tx) => {
-      if (!(await createProjectRepository(tx).remove(id))) {
-        throw new NotFoundError('Project', { id })
-      }
-      await events.publish('project.deleted', { projectId: id }, { tx })
+    transaction(async () => {
+      const removed = await projectRepo.remove(id)
+      if (!removed) throw notFound(id)
+
+      await events.publish('project.deleted', { projectId: id })
     })
 
   return { list, getById, getOpenById, create, rename, archive, remove }

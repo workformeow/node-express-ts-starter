@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { connectionFor } from '@/core/database'
 import type { Todo } from './todo.model'
 import type { NewTodo, TodoChanges, TodoFilter } from './todo.type'
 import type { DatabaseSync } from 'node:sqlite'
@@ -20,57 +21,59 @@ const mapTodo = (row: TodoRow): Todo => ({
 })
 
 export const createTodoRepository = (db: DatabaseSync) => {
+  // Runs on the open transaction, if the caller is inside one
+  const prepare = (query: string) => connectionFor(db).prepare(query)
+
   // {} → every todo; { projectId } → that project's todos
   const findAll = async ({ projectId }: TodoFilter = {}): Promise<Todo[]> => {
-    const query = 'SELECT * FROM todos WHERE (? IS NULL OR projectId = ?) ORDER BY createdAt'
-    const rows = db.prepare(query).all(projectId ?? null, projectId ?? null) as TodoRow[]
+    const query =
+      'SELECT * FROM todos WHERE ($projectId IS NULL OR projectId = $projectId) ORDER BY createdAt'
+    const rows = prepare(query).all({ projectId: projectId ?? null }) as TodoRow[]
     return rows.map(mapTodo)
   }
 
   const findById = async (id: string): Promise<Todo | null> => {
-    const query = 'SELECT * FROM todos WHERE id = ?'
-    const row = db.prepare(query).get(id) as TodoRow | undefined
+    const row = prepare('SELECT * FROM todos WHERE id = ?').get(id) as TodoRow | undefined
     return row ? mapTodo(row) : null
   }
 
   // T2: titles are unique per project
   const findByTitle = async (projectId: string, title: string): Promise<Todo | null> => {
     const query = 'SELECT * FROM todos WHERE projectId = ? AND title = ?'
-    const row = db.prepare(query).get(projectId, title) as TodoRow | undefined
+    const row = prepare(query).get(projectId, title) as TodoRow | undefined
     return row ? mapTodo(row) : null
   }
 
   const create = async ({ projectId, title }: NewTodo): Promise<Todo> => {
     const query =
       'INSERT INTO todos (id, projectId, title, createdAt) VALUES (?, ?, ?, ?) RETURNING *'
-    const row = db
-      .prepare(query)
-      .get(randomUUID(), projectId, title, new Date().toISOString()) as TodoRow
+    const row = prepare(query).get(
+      randomUUID(),
+      projectId,
+      title,
+      new Date().toISOString()
+    ) as TodoRow
     return mapTodo(row)
   }
 
-  const update = async (id: string, body: TodoChanges): Promise<Todo | null> => {
-    const title = body.title ?? null
-    const done = body.done === undefined ? null : Number(body.done)
+  const update = async (id: string, changes: TodoChanges): Promise<Todo | null> => {
+    const title = changes.title ?? null
+    const done = changes.done === undefined ? null : Number(changes.done)
     const query =
       'UPDATE todos SET title = COALESCE(?, title), done = COALESCE(?, done) WHERE id = ? RETURNING *'
 
-    const row = db.prepare(query).get(title, done, id) as TodoRow | undefined
+    const row = prepare(query).get(title, done, id) as TodoRow | undefined
     return row ? mapTodo(row) : null
   }
 
-  const remove = async (id: string) => {
-    const query = 'DELETE FROM todos WHERE id = ?'
-    const result = db.prepare(query).run(id)
-
+  const remove = async (id: string): Promise<boolean> => {
+    const result = prepare('DELETE FROM todos WHERE id = ?').run(id)
     return result.changes > 0
   }
 
   // T5: deletes a project's todos; returns how many
   const removeByProject = async (projectId: string): Promise<number> => {
-    const query = 'DELETE FROM todos WHERE projectId = ?'
-    const result = db.prepare(query).run(projectId)
-
+    const result = prepare('DELETE FROM todos WHERE projectId = ?').run(projectId)
     return Number(result.changes)
   }
 

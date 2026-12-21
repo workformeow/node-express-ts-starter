@@ -1,5 +1,5 @@
 import { logger } from '@/core/logger'
-import type { EventContext, EventHandler, EventMap, EventName, Unsubscribe } from './event-bus.type'
+import type { EventHandler, EventMap, EventName, Unsubscribe } from './event-bus.type'
 
 /**
  * A typed in-process bus. The publishing module creates one and exports it;
@@ -23,16 +23,12 @@ export const createEventBus = <Events extends EventMap>() => {
     return unsubscribe
   }
 
-  // Awaits each subscriber in order on the caller's transaction; the first to throw stops the rest
-  const publish = async <Name extends EventName<Events>>(
-    name: Name,
-    payload: Events[Name],
-    context: EventContext
-  ) => {
+  // Awaits each subscriber in order, in the caller's transaction; the first to throw stops the rest
+  const publish = async <Name extends EventName<Events>>(name: Name, payload: Events[Name]) => {
     const subscribers = subscribersOf(name) as EventHandler<Events[Name]>[]
     logger.debug('Event published', { event: name, subscribers: subscribers.length })
 
-    for (const handler of subscribers) await handler(payload, context)
+    for (const handler of subscribers) await handler(payload)
   }
 
   return { subscribe, publish }

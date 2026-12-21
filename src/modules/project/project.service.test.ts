@@ -107,7 +107,7 @@ describe('remove', () => {
 
     await service.remove(project.id)
 
-    expect(onDeleted).toHaveBeenCalledWith({ projectId: project.id }, expect.anything())
+    expect(onDeleted).toHaveBeenCalledWith({ projectId: project.id })
     await expect(service.getById(project.id)).rejects.toBeInstanceOf(NotFoundError)
   })
 
