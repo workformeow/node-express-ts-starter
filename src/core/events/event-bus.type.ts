@@ -9,6 +9,9 @@ export type EventName<Events extends EventMap> = keyof Events & string
 /** Travels with every publish: subscribers write on the publisher's transaction. */
 export type EventContext = { tx: Transaction }
 
+/** Returned by `subscribe`: call it to stop receiving the event. */
+export type Unsubscribe = () => void
+
 export type EventHandler<Payload> = (
   payload: Payload,
   context: EventContext
