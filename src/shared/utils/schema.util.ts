@@ -18,12 +18,12 @@ export const requiredString = (field: string, max: number, messages: StringMessa
   return schema
 }
 
-export const opionalString = (
-  filed: string,
+export const optionalString = (
+  field: string,
   max: number,
   messages: Pick<StringMessages, 'maxLength'> = {}
 ) => {
-  const maxLength = messages.maxLength ?? ERRORS.maxLength(filed, max)
+  const maxLength = messages.maxLength ?? ERRORS.maxLength(field, max)
   const schema = z
     .string()
     .trim()
