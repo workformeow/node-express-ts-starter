@@ -1,0 +1,64 @@
+parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+get:
+  tags:
+    - Project
+  summary: Get a project by id
+  operationId: getProjectById
+  responses:
+    '200':
+      description: The project
+      content:
+        application/json:
+          schema:
+            $ref: '../../components/models/project-response.schema.yaml'
+    '404':
+      $ref: '../../components/responses/error.response.yaml'
+    '422':
+      $ref: '../../components/responses/error.response.yaml'
+
+patch:
+  tags:
+    - Project
+  summary: Rename a project
+  description: Refused with 422 when the project is archived (P3).
+  operationId: renameProject
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../../components/models/project-name.schema.yaml'
+  responses:
+    '200':
+      description: The renamed project
+      content:
+        application/json:
+          schema:
+            $ref: '../../components/models/project-response.schema.yaml'
+    '404':
+      $ref: '../../components/responses/error.response.yaml'
+    '409':
+      $ref: '../../components/responses/error.response.yaml'
+    '422':
+      $ref: '../../components/responses/error.response.yaml'
+
+delete:
+  tags:
+    - Project
+  summary: Delete a project and its todos
+  description: The project and its todos are deleted in one transaction (P5, T5).
+  operationId: deleteProject
+  responses:
+    '200':
+      $ref: '../../components/responses/success.response.yaml'
+    '404':
+      $ref: '../../components/responses/error.response.yaml'
+    '422':
+      $ref: '../../components/responses/error.response.yaml'

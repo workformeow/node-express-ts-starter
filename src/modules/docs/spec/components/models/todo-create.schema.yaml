@@ -1,9 +1,14 @@
 type: object
-required: [title]
+required: [projectId, title]
 properties:
+  projectId:
+    type: string
+    format: uuid
+    description: An existing, open project (T3)
+    example: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
   title:
     type: string
     minLength: 1
     maxLength: 200
-    description: Leading/trailing whitespace is trimmed; a blank title is rejected with 422
+    description: Trimmed; a blank title is rejected with 422 (T1); unique within its project (T2)
     example: Buy milk

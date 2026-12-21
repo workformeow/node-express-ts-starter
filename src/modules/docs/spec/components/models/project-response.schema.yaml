@@ -1,0 +1,12 @@
+type: object
+required: [message, timestamp, data]
+properties:
+  message:
+    type: string
+    example: Created project successfully
+  timestamp:
+    type: string
+    format: date-time
+    example: '2026-01-01T00:00:00.000Z'
+  data:
+    $ref: './project.schema.yaml'

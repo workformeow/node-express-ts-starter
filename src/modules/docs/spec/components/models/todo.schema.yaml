@@ -1,10 +1,14 @@
 type: object
-required: [id, title, done, createdAt]
+required: [id, projectId, title, done, createdAt]
 properties:
   id:
     type: string
     format: uuid
     example: 3f1c2a9e-8b4d-4c7a-9e21-5d6f7a8b9c0d
+  projectId:
+    type: string
+    format: uuid
+    example: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
   title:
     type: string
     example: Buy milk

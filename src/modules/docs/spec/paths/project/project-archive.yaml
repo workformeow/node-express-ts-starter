@@ -1,0 +1,25 @@
+parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+patch:
+  tags:
+    - Project
+  summary: Archive a project
+  description: One-way and idempotent (P4). An archived project is read-only (P3).
+  operationId: archiveProject
+  responses:
+    '200':
+      description: The archived project
+      content:
+        application/json:
+          schema:
+            $ref: '../../components/models/project-response.schema.yaml'
+    '404':
+      $ref: '../../components/responses/error.response.yaml'
+    '422':
+      $ref: '../../components/responses/error.response.yaml'

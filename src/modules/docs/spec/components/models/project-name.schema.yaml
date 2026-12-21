@@ -1,0 +1,9 @@
+type: object
+required: [name]
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 100
+    description: Trimmed; unique ignoring case (P1, P2)
+    example: Home
