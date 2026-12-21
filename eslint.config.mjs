@@ -32,7 +32,47 @@ const NO_DB = {
 }
 const NO_FEATURE_INTERNALS = {
   group: ['@/features/*/*'],
-  message: 'Import another feature via its public API (@/features/<name>).',
+  message: 'Import another module via its public API (@/features/<name>).',
+}
+
+// ── Direction rules (AGENTS.md §2): app → modules → core → shared ─────────────
+
+const NO_APP = {
+  group: ['@/app', '@/routes', '@/main'],
+  message: 'Only the app composes modules; nothing imports it back (e2e tests excepted).',
+}
+const NO_MODULES = {
+  group: ['@/features', '@/features/*'],
+  message: 'core and shared know no module. A module rule belongs in its module (ARCHITECTURE §2).',
+}
+const NO_CORE = {
+  group: ['@/core', '@/core/*'],
+  message: 'shared is pure building blocks: it imports only shared.',
+}
+
+// ── Pure module files: allow-list written as "ban all, then un-ban" ────────────
+
+const DOMAIN_ONLY = {
+  group: [
+    // no bare '@/core' here: gitignore-style can't un-ban a file under a banned folder
+    ...['@/core/*', '!@/core/error'],
+    ...['@/features', '@/features/*'],
+    ...['./*', '!./*.model', '!./*.type'],
+    ...['express', 'node:*'],
+  ],
+  message: 'Domain is pure: import only ./<m>.model, ./<m>.type, @/core/error and @/shared.',
+}
+const MODEL_ONLY = {
+  group: ['@/core', '@/core/*', '@/features', '@/features/*', './*', 'express', 'node:*'],
+  message: 'A model is the table and its type: import only @/shared.',
+}
+const EVENTS_ONLY = {
+  group: [
+    ...['@/core', '@/core/*', '@/features', '@/features/*'],
+    ...['./*', '!./*.model'],
+    ...['express', 'node:*'],
+  ],
+  message: 'Events declare names and payloads: import only ./<m>.model and @/shared.',
 }
 // Matches the written path, so `@/` aliases pass (import/no-relative-parent-imports
 // judges the resolved path and flags them too)
@@ -52,25 +92,42 @@ const PROD_BANNED = [...ALWAYS_BANNED, NO_TESTING]
 const RESTRICTED_IMPORTS = '@typescript-eslint/no-restricted-imports'
 
 /**
- * (files, ...bans) → a config that bans those imports in those files.
- * PROD_BANNED is always included: a later restricted-imports config replaces
- * the earlier one instead of merging, so every layer must repeat it.
+ * (files, base, bans) → a config that bans base + bans in those files.
+ * A later restricted-imports config replaces the earlier one instead of merging,
+ * so every config repeats its base.
  * @param {string[]} files
- * @param {...Record<string, unknown>} bans
+ * @param {Record<string, unknown>[]} base
+ * @param {Record<string, unknown>[]} bans
  * @returns {import('eslint').Linter.Config}
  */
-const restrictImports = (files, ...bans) => ({
+const banImports = (files, base, bans) => ({
   files,
   rules: {
     [RESTRICTED_IMPORTS]: [
       'error',
       {
         paths: bans.filter((ban) => 'name' in ban),
-        patterns: [...PROD_BANNED, ...bans.filter((ban) => 'group' in ban)],
+        patterns: [...base, ...bans.filter((ban) => 'group' in ban)],
       },
     ],
   },
 })
+
+/**
+ * Production files: (['src/core/**'], NO_MODULES) → PROD_BANNED + NO_MODULES.
+ * @param {string[]} files
+ * @param {...Record<string, unknown>} bans
+ */
+const restrictImports = (files, ...bans) => banImports(files, PROD_BANNED, bans)
+
+/**
+ * Test files: may reach @/core/testing, so the base is ALWAYS_BANNED.
+ * @param {string[]} files
+ * @param {...Record<string, unknown>} bans
+ */
+const restrictTestImports = (files, ...bans) => banImports(files, ALWAYS_BANNED, bans)
+
+const TESTS = ['**/*.test.ts']
 
 export default defineConfig(
   { ignores: ['node_modules/**', 'dist/**', 'coverage/**', 'eslint.config.mjs'] },
@@ -149,16 +206,25 @@ export default defineConfig(
     },
   },
 
-  // Feature layers (AGENTS.md §2)
+  // Directions (AGENTS.md §2). Module files repeat NO_APP in each layer below
+  restrictImports(['src/shared/**/*.ts'], NO_CORE, NO_MODULES, NO_APP),
+  restrictImports(['src/core/**/*.ts'], NO_MODULES, NO_APP),
+  restrictImports(['src/features/**/*.ts'], NO_APP),
+
+  // Module layers (AGENTS.md §2)
   restrictImports(
     ['src/features/**/*.{service,type}.ts'],
+    NO_APP,
     NO_EXPRESS,
     NO_HTTP_STATUS,
     NO_HTTP,
     NO_DB
   ),
-  restrictImports(['src/features/**/*.repository.ts'], NO_EXPRESS, NO_HTTP_STATUS, NO_HTTP),
-  restrictImports(['src/features/**/*.{controller,routes,schema}.ts'], NO_DB),
+  restrictImports(['src/features/**/*.repository.ts'], NO_APP, NO_EXPRESS, NO_HTTP_STATUS, NO_HTTP),
+  restrictImports(['src/features/**/*.{controller,routes,schema}.ts'], NO_APP, NO_DB),
+  restrictImports(['src/features/**/*.domain.ts'], NO_HTTP_STATUS, DOMAIN_ONLY),
+  restrictImports(['src/features/**/*.model.ts'], MODEL_ONLY),
+  restrictImports(['src/features/**/*.events.ts'], EVENTS_ONLY),
 
   // env.ts loads env and logs before the logger exists
   {
@@ -167,13 +233,17 @@ export default defineConfig(
   },
 
   {
-    files: ['**/*.test.ts'],
+    files: TESTS,
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
       'no-console': 'off',
-      // The last restricted-imports config wins: tests may import @/core/testing
-      [RESTRICTED_IMPORTS]: ['error', { patterns: ALWAYS_BANNED }],
     },
-  }
+  },
+
+  // Last, so they win: tests may import @/core/testing, and module tests @/app (e2e),
+  // but core and shared tests still keep their direction
+  restrictTestImports(TESTS),
+  restrictTestImports(['src/shared/**/*.test.ts'], NO_CORE, NO_MODULES, NO_APP),
+  restrictTestImports(['src/core/**/*.test.ts'], NO_MODULES, NO_APP)
 )
