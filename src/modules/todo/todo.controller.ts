@@ -1,6 +1,6 @@
-import type { Todo } from '@/core/database/models'
 import { HttpStatus, SUCCESS } from '@/shared/consts'
 import { createResponse } from '@/shared/utils'
+import type { Todo } from './todo.model'
 import type { CreateTodoInput, TodoIdParams } from './todo.schema'
 import type { TodoService } from './todo.service'
 import type { Request, Response } from 'express'

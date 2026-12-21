@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import type { Todo } from '@/core/database/models'
 import { createTestDb } from '@/core/testing'
+import { TODO_TABLE } from './todo.model'
 import { createTodoRepository } from './todo.repository'
+import type { Todo } from './todo.model'
 import type { NewTodo } from './todo.type'
 
 const makeRepo = () => {
-  const db = createTestDb()
+  const db = createTestDb(TODO_TABLE)
   const todoRepo = createTodoRepository(db)
 
   return todoRepo

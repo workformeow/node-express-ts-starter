@@ -1,20 +1,21 @@
 import express from 'express'
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
-import type { Todo } from '@/core/database/models'
 import { errorHandler } from '@/core/http'
 import { createTestDb } from '@/core/testing'
 import { ERRORS, HttpStatus } from '@/shared/consts'
 import type { AppResponse } from '@/shared/types'
 import { createTodoController } from './todo.controller'
+import { TODO_TABLE } from './todo.model'
 import { createTodoRepository } from './todo.repository'
 import { createTodoRouter } from './todo.routes'
 import { createTodoService } from './todo.service'
+import type { Todo } from './todo.model'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 const buildApp = async (titles: string[] = []) => {
-  const db = createTestDb()
+  const db = createTestDb(TODO_TABLE)
   const todoRepo = createTodoRepository(db)
 
   const seeded: Todo[] = []

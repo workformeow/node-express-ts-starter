@@ -92,7 +92,7 @@ It never exports the repository, the controller, or internal helpers. Another mo
 - **Only the owner writes** its tables.
 - **Reads** go through the owner's public API. A repository may `JOIN` another module's table only for a read the API can't serve efficiently (a report, a list page); say so in a comment. Never apply the other module's rules by hand in that join: if you need them, call its API.
 - Foreign keys across modules are fine (the DB enforces integrity), but the referenced module must be **below** the referencing one in the dependency graph (§6).
-- `core/database` holds only the connection and a runner that creates or migrates the tables modules register, in dependency order.
+- `core/database` holds only the connection and a generic runner (`createTables(db, ...ddls)`, later migrations). It knows no table: each module's entry file creates its own, and because a module loads the modules it depends on first, referenced tables exist before referencing ones.
 
 ## 6. Between modules
 

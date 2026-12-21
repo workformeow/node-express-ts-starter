@@ -27,8 +27,7 @@ const NO_HTTP = {
 // Add your DB driver/ORM here when a project adopts one.
 const NO_DB = {
   group: ['@/core/database', '@/core/database/*', 'node:sqlite'],
-  allowTypeImports: true, // models are shared by every layer as types
-  message: 'Only *.repository.ts talks to the DB. Use `import type` for models.',
+  message: 'Only *.repository.ts talks to the DB. Models come from ./<m>.model.',
 }
 const NO_MODULE_INTERNALS = {
   group: ['@/modules/*/*'],
