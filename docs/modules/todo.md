@@ -2,36 +2,36 @@
 
 The reference module: copy its shape for a new one. It depends on `project` (call down) and reacts to its events.
 
-> **Status:** T1, T2, T4 are in the code. T3, T5 and `projectId` arrive in step 008 ([ROADMAP.md](../ROADMAP.md)); until then T2 checks titles across all todos, not per project.
-
 ## Model
 
-| Field       | Type     | Notes                         |
-| ----------- | -------- | ----------------------------- |
-| `id`        | UUID     |                               |
-| `projectId` | UUID     | FK → `projects.id` (step 008) |
-| `title`     | string   | trimmed, 1–200 chars          |
-| `done`      | boolean  | default `false`               |
-| `createdAt` | datetime |                               |
+| Field       | Type     | Notes                                            |
+| ----------- | -------- | ------------------------------------------------ |
+| `id`        | UUID     |                                                  |
+| `projectId` | UUID     | FK → `projects.id`, deferred (checked at commit) |
+| `title`     | string   | trimmed, 1–200 chars                             |
+| `done`      | boolean  | default `false`                                  |
+| `createdAt` | datetime |                                                  |
 
-Table `todos`, owned by this module.
+Table `todos`, owned by this module. One project has many todos; a todo belongs to one project.
 
 ## Rules
 
 | Id     | Rule                                                                                          | Where                            | Error                         |
 | ------ | --------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------- |
 | **T1** | `title` is required, trimmed, at most 200 characters.                                         | schema                           | 422                           |
-| **T2** | `title` is unique within its project.                                                         | domain (service loads the match) | 409 `ConflictError`           |
+| **T2** | `title` is unique within its project; another project may reuse it.                           | domain (service loads the match) | 409 `ConflictError`           |
 | **T3** | A todo is created in an existing, open project (`projectService.getOpenById`).                | service → `project`              | 404 `NotFoundError`, 422 (P3) |
 | **T4** | Toggling flips `done`.                                                                        | domain                           | —                             |
 | **T5** | When a project is deleted (`project.deleted`), its todos are deleted in the same transaction. | subscriber in `index`            | —                             |
 
 ## Public API (`@/modules/todo`)
 
-| Export       | For         |
-| ------------ | ----------- |
-| `todoRouter` | `routes.ts` |
-| `Todo`       | model type  |
+| Export             | For                                                    |
+| ------------------ | ------------------------------------------------------ |
+| `todoRouter`       | `routes.ts`                                            |
+| `createTodoModule` | wires the module on a given DB with its `project` deps |
+| `TODO_TABLE`       | DDL, for tests                                         |
+| `Todo`             | model type                                             |
 
 `todo` has no callers among modules, so it exports no service.
 
