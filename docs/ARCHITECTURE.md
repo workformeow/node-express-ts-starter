@@ -50,7 +50,7 @@ Same file roles in every language. Names below are the Node ones; see §9 for Py
 | ---------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `<m>.model`      | the table (DDL) and the model type: the module's stored shape                                              | nothing                                                    |
 | `<m>.type`       | shapes derived from the model (`NewTodo`, `TodoChanges`)                                                   | model                                                      |
-| `<m>.domain`     | **pure** rules: decide, compute, throw domain errors. No I/O.                                              | model, type, core/error, shared                            |
+| `<m>.domain`     | **pure** rules: decide, compute, throw domain errors. No I/O.                                              | model, type, const (messages), core/error, shared          |
 | `<m>.service`    | use cases: load → domain → save → publish                                                                  | domain, repository, other modules' public API, core/events |
 | `<m>.repository` | all SQL of the module; maps rows ↔ models; returns `null`/`false` for "not found"                          | model, DB driver                                           |
 | `<m>.schema`     | request validation per route (`params`/`query`/`body`)                                                     | shared                                                     |
@@ -158,13 +158,13 @@ Each test layer has one job. Together they cover every rule without testing anyt
 
 ## 10. How each rule is enforced
 
-| Rule                                                               | Enforced by                                                   |
-| ------------------------------------------------------------------ | ------------------------------------------------------------- |
-| Layer directions (§2)                                              | lint (restricted imports)                                     |
-| No import of another module's internals (§4)                       | lint (restricted imports)                                     |
-| No cycles between modules (§6)                                     | lint (`no-cycle`)                                             |
-| Business layers know no HTTP; only repository talks to the DB (§3) | lint (per-file restricted imports)                            |
-| Domain is pure (§3)                                                | lint (domain may import only model, type, core/error, shared) |
-| `core` holds no rules (§2)                                         | review, using the core test                                   |
-| Only the owner writes a table (§5)                                 | review                                                        |
-| Docs change with the code                                          | CI (`docs` job) + PR template                                 |
+| Rule                                                               | Enforced by                                                          |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Layer directions (§2)                                              | lint (restricted imports)                                            |
+| No import of another module's internals (§4)                       | lint (restricted imports)                                            |
+| No cycles between modules (§6)                                     | lint (`no-cycle`)                                                    |
+| Business layers know no HTTP; only repository talks to the DB (§3) | lint (per-file restricted imports)                                   |
+| Domain is pure (§3)                                                | lint (domain may import only model, type, const, core/error, shared) |
+| `core` holds no rules (§2)                                         | review, using the core test                                          |
+| Only the owner writes a table (§5)                                 | review                                                               |
+| Docs change with the code                                          | CI (`docs` job) + PR template                                        |
