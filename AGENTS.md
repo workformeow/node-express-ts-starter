@@ -25,18 +25,19 @@ src/
     testing/   #   test-only helpers: createTestDb, requiredTestEnv (not built; lint bans it outside *.test.ts)
   modules/     # one folder per bounded context: project, todo, health, docs
   shared/      # pure building blocks: consts, types, utils (no imports from core/modules)
-  app.ts       # createApp(): middleware + routes + errorHandler (no listen — tests import it)
+  app.ts       # createApp(): tables + middleware + routes + errorHandler (no listen — tests import it)
   main.ts      # startServer(createApp(), env.PORT)
   routes.ts    # mounts every module router
+  tables.ts    # createAppTables(): every module's tables on the app DB, referenced first
 ```
 
 Imports flow one way: `app → modules → core → shared`. Between modules: only through the public API, only down the graph `todo → project`. Lint enforces it in `eslint.config.mjs`:
 
-| Files                       | Must NOT import                                                                                                    |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `src/shared/**`             | `@/core`, any module, `@/app`, `@/routes`, `@/main` (tests included)                                               |
-| `src/core/**`               | any module, `@/app`, `@/routes`, `@/main` (tests included)                                                         |
-| a module's production files | another module's internals (`@/modules/<name>/*`), `@/app`, `@/routes`, `@/main`; e2e tests may import `createApp` |
+| Files                       | Must NOT import                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `src/shared/**`             | `@/core`, any module, `@/app`, `@/routes`, `@/tables`, `@/main` (tests included)                                               |
+| `src/core/**`               | any module, `@/app`, `@/routes`, `@/tables`, `@/main` (tests included)                                                         |
+| a module's production files | another module's internals (`@/modules/<name>/*`), `@/app`, `@/routes`, `@/tables`, `@/main`; e2e tests may import `createApp` |
 
 ### Inside a module
 
@@ -52,11 +53,11 @@ What each file does is in [ARCHITECTURE §3](./docs/ARCHITECTURE.md#3-inside-a-m
 | `todo.schema.ts`, `.controller`, `.routes` | DB, `./*.repository`, `./*.domain` (only the service reaches them)                                                                     |
 | `index.ts` (public API + composition root) | —                                                                                                                                      |
 
-Every module file also may not import `@/app`, `@/routes`, `@/main`. One `restrictModuleImports(files, ...bans)` line per layer in `eslint.config.mjs` holds the column (the `model`, `domain` and `events` rules are in place before those files exist). Don't `eslint-disable` it; move the code. "DB" = the connection and driver; a service may still `import type { TransactionRunner }`. "`HttpStatus`" covers `@/shared/consts/*` too: import consts from the barrel. `NO_DB` lists only what the starter uses — add your driver/ORM there when a project adopts one.
+Every module file also may not import `@/app`, `@/routes`, `@/tables`, `@/main`. One `restrictModuleImports(files, ...bans)` line per layer in `eslint.config.mjs` holds the column (the `model`, `domain` and `events` rules are in place before those files exist). Don't `eslint-disable` it; move the code. "DB" = the connection and driver; a service may still `import type { TransactionRunner }`. "`HttpStatus`" covers `@/shared/consts/*` too: import consts from the barrel. `NO_DB` lists only what the starter uses — add your driver/ORM there when a project adopts one.
 
-- **Models live in their module** (`<module>.model.ts`): DDL + model type. `index.ts` creates them on the app DB with `createTables(db, TODO_TABLE)` from `@/core/database`. Dependency order comes from ESM: a module's `index.ts` imports the modules it depends on, so their tables exist first (`projects` before `todos`). `core/database` holds no list of tables. Other modules import the model as `import type` through the owner's public API.
+- **Models live in their module** (`<module>.model.ts`): DDL + model type, exported from the public API. The app creates them in one list, `src/tables.ts`: `createTables(db, PROJECT_TABLE, TODO_TABLE)`, a referenced table before the one referencing it, the same order a test gives `createTestDb(PROJECT_TABLE, TODO_TABLE)`. Like `routes.ts`, it is the one place that knows every module; `core/database` and module `index.ts` files hold no list of tables, and no order hides in the order of imports. Other modules import the model as `import type` through the owner's public API.
 - **Domain** holds the rules a product owner would recognise, as plain functions over models: `toggle(todo) → TodoChanges`, `assertOpen(project)` throws `BusinessRuleError`. No DB, no clock/random unless passed in. If a service has an `if` that encodes a rule, move it here: the service loads what the rule needs and passes it in (`todoDomain.assertTitleFree(title, await todoRepo.findByTitle(title))`). The service imports it as a namespace, `import * as todoDomain from './todo.domain'`, so `todoDomain.toggle` never clashes with the service's own `toggle`.
-- **Repository** is one file, no port/adapter split (swapping DB/ORM is rare). `create<Module>Repository(db)` takes the connection (the app's or a test's) and runs every query through `prepare(query)` = `connectionFor(db).prepare(query)`, so inside a `transaction(...)` it uses the open transaction without being told; its type is `ReturnType<typeof ...>`. It maps rows to models (SQLite `done` 0/1 → boolean, text → `Date`) and keeps the row type private. Bind values with `?`, never interpolate SQL.
+- **Repository** is one file, no port/adapter split (swapping DB/ORM is rare). `create<Module>Repository(db)` takes the connection (the app's or a test's) and runs every query through `prepare(query)` = `connectionFor(db).prepare(query)`, so inside a `transaction(...)` it uses the open transaction without being told. A bare `db.prepare(...)` would silently run outside it, so lint (`no-restricted-syntax` in `*.repository.ts`) allows `.prepare`/`.exec` only on `connectionFor(...)`; its type is `ReturnType<typeof ...>`. It maps rows to models (SQLite `done` 0/1 → boolean, text → `Date`) and keeps the row type private. Bind values with `?`, never interpolate SQL.
 - **Not found is not an error in the repository**: reads/updates return `null`, `remove` returns `false`. Only the **service** decides it's a `NotFoundError`.
 - **Factories, not classes.** `create<Module><Role>(deps)` returns `<module><Role>`: `createTodoService({ todoRepo, projectService })` → `todoService`. Called only in `index.ts` and tests. Methods are single verbs (`list`, `getById`, `create`, `toggle`, `remove`); use `remove`, since `delete` is a reserved word. Service deps are one object so more can be added without touching call sites.
 - A module with no rules or storage (`health`, `docs`) is just routes + a plain-function controller.
@@ -145,7 +146,7 @@ It must keep 4 params (`error, req, res, _next`) — Express spots error middlew
 
 Docs first: write `docs/modules/<module>.md` (model, numbered rules, public API, endpoints) and add the module to the graph in ARCHITECTURE §6. Then copy `src/modules/todo/` and rename, working inside out:
 
-1. `model` (DDL + type) → 2. `type` → 3. `domain` → 4. `repository` → 5. `service` (+ `events` if it publishes) → 6. `schema` → 7. `controller` + `routes` → 8. `index.ts` (create its tables, wire, subscribe, export the public API) → 9. mount in `src/routes.ts`.
+1. `model` (DDL + type) → 2. `type` → 3. `domain` → 4. `repository` → 5. `service` (+ `events` if it publishes) → 6. `schema` → 7. `controller` + `routes` → 8. `index.ts` (wire, subscribe, export the public API and the table DDL) → 9. add its table to `src/tables.ts` (after the tables it references) and mount its router in `src/routes.ts`.
 
 Then: messages in `SUCCESS`/`ERRORS` or `<module>.const.ts`; connections register cleanup with `onShutdown` where they're created. After manual testing (Postman or `/docs`), add tests (§6) and the OpenAPI path under `src/modules/docs/spec/paths/<module>/`, referenced from `openapi.yaml` (`npm run build` copies `spec/` into `dist/`).
 

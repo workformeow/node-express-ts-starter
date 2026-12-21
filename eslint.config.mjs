@@ -60,7 +60,7 @@ const NO_MODULE_INTERNALS = {
 // ── Direction rules (AGENTS.md §2): app → modules → core → shared ─────────────
 
 const NO_APP = {
-  group: ['@/app', '@/routes', '@/main'],
+  group: ['@/app', '@/routes', '@/tables', '@/main'],
   message: 'Only the app composes modules; nothing imports it back (e2e tests excepted).',
 }
 const NO_MODULES = {
@@ -269,6 +269,21 @@ export default defineConfig(
   restrictModuleImports(['src/modules/**/*.domain.ts'], ...BUSINESS, DOMAIN_ONLY),
   restrictModuleImports(['src/modules/**/*.model.ts'], MODEL_ONLY),
   restrictModuleImports(['src/modules/**/*.events.ts'], EVENTS_ONLY),
+
+  // A repository queries on the open transaction: connectionFor(db).prepare(…), never db.prepare(…)
+  {
+    files: ['src/modules/**/*.repository.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name=/^(prepare|exec)$/]:not([callee.object.callee.name='connectionFor'])",
+          message: 'Query through connectionFor(db), or the call runs outside an open transaction.',
+        },
+      ],
+    },
+  },
 
   // env.ts loads env and logs before the logger exists
   {
