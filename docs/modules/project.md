@@ -21,7 +21,7 @@ Table `projects`, owned by this module.
 | **P2** | `name` is unique, ignoring case. Renaming a project to its own name in another case is allowed.                                                      | domain (service loads the match) | 409 `ConflictError`     |
 | **P3** | An archived project is read-only: it can't be renamed and takes no new todos.                                                                        | domain                           | 422 `BusinessRuleError` |
 | **P4** | Archiving is one-way (no unarchive endpoint) and idempotent: archiving an archived project succeeds.                                                 | domain                           | —                       |
-| **P5** | Deleting a project publishes `project.deleted` in the same transaction; subscribers clean up what they own, and any failure rolls the deletion back. | service                          | —                       |
+| **P5** | Deleting a project publishes `project.deleted` in the same transaction; subscribers clean up what they own, and any failure rolls the deletion back. | service (owns the transaction)   | —                       |
 
 ## Public API (`@/modules/project`)
 

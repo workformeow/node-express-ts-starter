@@ -11,7 +11,7 @@ This file is **language-neutral**: it is the pattern the Node, Python and Go sta
 | **Module**       | One bounded context (`todo`, `project`). One folder. Owns its tables, rules and routes.                                      |
 | **Public API**   | The one entry file of a module (`index.ts`, `__init__.py`, the exported names of a Go package). Everything else is internal. |
 | **Domain rule**  | A business rule that needs no I/O: "an archived project takes no new todos".                                                 |
-| **Use case**     | One thing a caller can do (`createTodo`): loads data, applies domain rules, saves, publishes events. Lives in the service.   |
+| **Use case**     | One thing a caller can do (`todoService.create`): loads data, applies domain rules, saves, publishes events. In the service. |
 | **Domain event** | A fact a module announces after it happened (`project.deleted`), so others can react without being imported.                 |
 | **Mechanism**    | Code with no business meaning (DB connection, logger, event bus, validation middleware).                                     |
 
@@ -46,18 +46,18 @@ This is the lesson of an earlier project where "modules never import each other"
 
 Same file roles in every language. Names below are the Node ones; see §9 for Python and Go.
 
-| File             | Role                                                                                                       | Depends on                                                 |
-| ---------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `<m>.model`      | the table (DDL) and the model type: the module's stored shape                                              | nothing                                                    |
-| `<m>.type`       | shapes derived from the model (`NewTodo`, `TodoChanges`)                                                   | model                                                      |
-| `<m>.domain`     | **pure** rules: decide, compute, throw domain errors. No I/O.                                              | model, type, const (messages), core/error, shared          |
-| `<m>.service`    | use cases: load → domain → save → publish                                                                  | domain, repository, other modules' public API, core/events |
-| `<m>.repository` | all SQL of the module; maps rows ↔ models; returns `null`/`false` for "not found"                          | model, DB driver                                           |
-| `<m>.schema`     | request validation per route (`params`/`query`/`body`)                                                     | shared                                                     |
-| `<m>.controller` | HTTP handlers: request → service → response                                                                | service, schema types                                      |
-| `<m>.routes`     | router: validation, then the handler                                                                       | controller, schema, core/http                              |
-| `<m>.events`     | names and payloads of the events this module publishes                                                     | model                                                      |
-| `index`          | **public API + composition root**: wires repo → service → controller → router, exports what others may use | everything in the module                                   |
+| File             | Role                                                                                                         | Depends on                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `<m>.model`      | the table (DDL) and the model type: the module's stored shape                                                | nothing                                                    |
+| `<m>.type`       | shapes derived from the model (`NewTodo`, `TodoChanges`)                                                     | model                                                      |
+| `<m>.domain`     | **pure** rules: decide, compute, throw domain errors. No I/O.                                                | model, type, const (messages), core/error, shared          |
+| `<m>.service`    | use cases: load → domain → save → publish; owns the transaction when a write spans modules                   | domain, repository, other modules' public API, core/events |
+| `<m>.repository` | all SQL of the module; maps rows ↔ models; returns `null`/`false` for "not found"; joins an open transaction | model, DB driver                                           |
+| `<m>.schema`     | request validation per route (`params`/`query`/`body`)                                                       | shared                                                     |
+| `<m>.controller` | HTTP handlers: request → service → response                                                                  | service, schema types                                      |
+| `<m>.routes`     | router: validation, then the handler                                                                         | controller, schema, core/http                              |
+| `<m>.events`     | names and payloads of the events this module publishes                                                       | model                                                      |
+| `index`          | **public API + composition root**: wires repo → service → controller → router, exports what others may use   | everything in the module                                   |
 
 ```
  routes ─► controller ─► service ─┬─► domain        (pure rules)
@@ -68,6 +68,7 @@ Same file roles in every language. Names below are the Node ones; see §9 for Py
 
 Rules:
 
+- **Calls go one way**: routes → controller → service → domain / repository. A controller never reaches the repository or the domain; a repository never calls back up.
 - **Domain is pure.** No DB, no HTTP, no clock or random unless passed in. It is where the rules a product owner would recognise live, so it is tested without a DB.
 - **Service orchestrates, it does not decide.** If a service has an `if` that encodes a business rule, move the rule to the domain and call it.
 - **Not found is not an error below the service.** Repository returns `null`/`false`; the service throws `NotFoundError`.
@@ -114,7 +115,8 @@ Events:
 - Named `<module>.<past-tense-verb>` (`project.deleted`), payload = ids and the facts subscribers need, never a live object.
 - Declared by the publisher: names and payload types in `<m>.events`, and **its own bus** created from `core/events` and exported from its public API (`projectEvents`). A subscriber imports that bus and subscribes in its `index`, so it depends on the publisher: the same direction as a call-down, and no global list of events anywhere.
 - Delivered **in-process and awaited**, one subscriber after another in subscription order, before the publisher's use case returns.
-- **Published inside the publisher's transaction.** The use case opens one transaction, writes, and publishes with that transaction in the event context; subscribers write through repositories built on it. Any failure, the publisher's or a subscriber's, rolls back everything: a project is never deleted while its todos stay. Awaiting alone is not enough: without the transaction, a failing subscriber fails the request after the publisher's write is already saved.
+- **Published inside the publisher's transaction.** The publishing use case (never a repository: a repository knows only its own tables) opens one transaction, writes, and publishes. The transaction is _ambient_: the runtime carries it (Node `AsyncLocalStorage`, Python `contextvars`, Go `context.Context`) and repositories join it, so neither the event nor the subscriber passes a handle. Any failure, the publisher's or a subscriber's, rolls back everything: a project is never deleted while its todos stay. Awaiting alone is not enough: without the transaction, a failing subscriber fails the request after the publisher's write is already saved.
+- **A subscriber is wiring, the reaction is a use case**: the subscriber's `index` hands the event to its own service (`todoService.removeByProject(projectId)`), so the reaction is tested like any other use case.
 - **Side effects outside the DB** (email, files, calls to other systems) can't be rolled back, so they never run inside that transaction; they run after commit (an outbox, when a project needs one). The starter has none yet.
 - Moving to an outbox/queue later changes `core/events`, not modules.
 - Use events for reactions, not for asking questions: if the publisher needs an answer, it is a call-down in the wrong direction.
@@ -164,6 +166,7 @@ Each test layer has one job. Together they cover every rule without testing anyt
 | No import of another module's internals (§4)                       | lint (restricted imports)                                            |
 | No cycles between modules (§6)                                     | lint (`no-cycle`)                                                    |
 | Business layers know no HTTP; only repository talks to the DB (§3) | lint (per-file restricted imports)                                   |
+| Calls go one way inside a module (§3)                              | lint (per-file restricted imports)                                   |
 | Domain is pure (§3)                                                | lint (domain may import only model, type, const, core/error, shared) |
 | `core` holds no rules (§2)                                         | review, using the core test                                          |
 | Only the owner writes a table (§5)                                 | review                                                               |

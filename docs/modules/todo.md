@@ -16,13 +16,13 @@ Table `todos`, owned by this module. One project has many todos; a todo belongs 
 
 ## Rules
 
-| Id     | Rule                                                                                          | Where                            | Error                         |
-| ------ | --------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------- |
-| **T1** | `title` is required, trimmed, at most 200 characters.                                         | schema                           | 422                           |
-| **T2** | `title` is unique within its project; another project may reuse it.                           | domain (service loads the match) | 409 `ConflictError`           |
-| **T3** | A todo is created in an existing, open project (`projectService.getOpenById`).                | service → `project`              | 404 `NotFoundError`, 422 (P3) |
-| **T4** | Toggling flips `done`.                                                                        | domain                           | —                             |
-| **T5** | When a project is deleted (`project.deleted`), its todos are deleted in the same transaction. | subscriber in `index`            | —                             |
+| Id     | Rule                                                                                          | Where                                            | Error                         |
+| ------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------- |
+| **T1** | `title` is required, trimmed, at most 200 characters.                                         | schema                                           | 422                           |
+| **T2** | `title` is unique within its project; another project may reuse it.                           | domain (service loads the match)                 | 409 `ConflictError`           |
+| **T3** | A todo is created in an existing, open project (`projectService.getOpenById`).                | service → `project`                              | 404 `NotFoundError`, 422 (P3) |
+| **T4** | Toggling flips `done`.                                                                        | domain                                           | —                             |
+| **T5** | When a project is deleted (`project.deleted`), its todos are deleted in the same transaction. | service `removeByProject`, subscribed in `index` | —                             |
 
 ## Public API (`@/modules/todo`)
 
