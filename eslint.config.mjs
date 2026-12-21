@@ -20,6 +20,11 @@ const NO_HTTP_STATUS = {
   importNames: ['HttpStatus'],
   message: 'Business logic must not pick HTTP status codes. Throw a domain error instead.',
 }
+// Closes the back door around NO_HTTP_STATUS: '@/shared/consts/http-status.const'
+const NO_CONSTS_DEEP = {
+  group: ['@/shared/consts/*'],
+  message: 'Import consts from the @/shared/consts barrel.',
+}
 const NO_HTTP = {
   group: ['@/core/http', '@/core/http/*'],
   message: 'HTTP plumbing belongs in *.routes.ts.',
@@ -29,6 +34,23 @@ const NO_DB = {
   group: ['@/core/database', '@/core/database/*', 'node:sqlite'],
   allowTypeImports: true, // services may name Transaction / TransactionRunner, never the connection
   message: 'Only *.repository.ts talks to the DB; others may `import type` Transaction types.',
+}
+// Calls inside a module go one way: routes → controller → service → domain / repository
+const NO_REPOSITORY = {
+  group: ['./*.repository'],
+  message: 'Only the service and index.ts reach the repository.',
+}
+const NO_DOMAIN = {
+  group: ['./*.domain'],
+  message: 'Only the service calls the domain.',
+}
+const NO_CALLERS = {
+  group: ['./*.controller', './*.routes'],
+  message: 'A lower layer never calls back up to the HTTP side.',
+}
+const NO_SERVICE = {
+  group: ['./*.service'],
+  message: 'A repository never calls back up to the service.',
 }
 const NO_MODULE_INTERNALS = {
   group: ['@/modules/*/*'],
@@ -127,6 +149,15 @@ const restrictImports = (files, ...bans) => banImports(files, PROD_BANNED, bans)
  */
 const restrictTestImports = (files, ...bans) => banImports(files, ALWAYS_BANNED, bans)
 
+/**
+ * Module files: (files, NO_DB) → PROD_BANNED + NO_APP + NO_DB, so no layer forgets NO_APP.
+ * @param {string[]} files
+ * @param {...Record<string, unknown>} bans
+ */
+const restrictModuleImports = (files, ...bans) => restrictImports(files, NO_APP, ...bans)
+
+const BUSINESS = [NO_HTTP_STATUS, NO_CONSTS_DEEP] // no layer below the controller picks a status
+
 const TESTS = ['**/*.test.ts']
 
 export default defineConfig(
@@ -206,25 +237,38 @@ export default defineConfig(
     },
   },
 
-  // Directions (AGENTS.md §2). Module files repeat NO_APP in each layer below
+  // Directions (AGENTS.md §2)
   restrictImports(['src/shared/**/*.ts'], NO_CORE, NO_MODULES, NO_APP),
   restrictImports(['src/core/**/*.ts'], NO_MODULES, NO_APP),
-  restrictImports(['src/modules/**/*.ts'], NO_APP),
+  restrictModuleImports(['src/modules/**/*.ts']),
 
-  // Module layers (AGENTS.md §2)
-  restrictImports(
-    ['src/modules/**/*.{service,type}.ts'],
-    NO_APP,
-    NO_EXPRESS,
-    NO_HTTP_STATUS,
-    NO_HTTP,
-    NO_DB
+  // Module layers (AGENTS.md §2), top to bottom
+  restrictModuleImports(
+    ['src/modules/**/*.{controller,routes,schema}.ts'],
+    NO_DB,
+    NO_REPOSITORY,
+    NO_DOMAIN
   ),
-  restrictImports(['src/modules/**/*.repository.ts'], NO_APP, NO_EXPRESS, NO_HTTP_STATUS, NO_HTTP),
-  restrictImports(['src/modules/**/*.{controller,routes,schema}.ts'], NO_APP, NO_DB),
-  restrictImports(['src/modules/**/*.domain.ts'], NO_HTTP_STATUS, DOMAIN_ONLY),
-  restrictImports(['src/modules/**/*.model.ts'], MODEL_ONLY),
-  restrictImports(['src/modules/**/*.events.ts'], EVENTS_ONLY),
+  restrictModuleImports(
+    ['src/modules/**/*.{service,type}.ts'],
+    ...BUSINESS,
+    NO_EXPRESS,
+    NO_HTTP,
+    NO_DB,
+    NO_CALLERS
+  ),
+  restrictModuleImports(
+    ['src/modules/**/*.repository.ts'],
+    ...BUSINESS,
+    NO_EXPRESS,
+    NO_HTTP,
+    NO_CALLERS,
+    NO_SERVICE,
+    NO_DOMAIN
+  ),
+  restrictModuleImports(['src/modules/**/*.domain.ts'], ...BUSINESS, DOMAIN_ONLY),
+  restrictModuleImports(['src/modules/**/*.model.ts'], MODEL_ONLY),
+  restrictModuleImports(['src/modules/**/*.events.ts'], EVENTS_ONLY),
 
   // env.ts loads env and logs before the logger exists
   {

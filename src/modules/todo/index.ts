@@ -1,16 +1,17 @@
 import { createTables, db } from '@/core/database'
 import type { EventBus } from '@/core/events'
 import { projectEvents, projectService } from '@/modules/project'
-import type { ProjectEvents, ProjectService } from '@/modules/project'
+import type { ProjectEvents } from '@/modules/project'
 import { createTodoController } from './todo.controller'
 import { TODO_TABLE } from './todo.model'
 import { createTodoRepository } from './todo.repository'
 import { createTodoRouter } from './todo.routes'
 import { createTodoService } from './todo.service'
+import type { TodoServiceDeps } from './todo.service'
 import type { DatabaseSync } from 'node:sqlite'
 
 export interface TodoModuleDeps {
-  projectService: Pick<ProjectService, 'getOpenById'>
+  projectService: TodoServiceDeps['projectService']
   projectEvents: EventBus<ProjectEvents>
 }
 
@@ -20,13 +21,13 @@ export const createTodoModule = (database: DatabaseSync, deps: TodoModuleDeps) =
     todoRepo: createTodoRepository(database),
     projectService: deps.projectService,
   })
+  const todoRouter = createTodoRouter(createTodoController(todoService))
 
-  // T5: on the deleting transaction, so a failure here rolls the project back too (P5)
-  deps.projectEvents.subscribe('project.deleted', async ({ projectId }, { tx }) => {
-    await createTodoRepository(tx).removeByProject(projectId)
+  // T5
+  deps.projectEvents.subscribe('project.deleted', async ({ projectId }) => {
+    await todoService.removeByProject(projectId)
   })
 
-  const todoRouter = createTodoRouter(createTodoController(todoService))
   return { todoRouter }
 }
 

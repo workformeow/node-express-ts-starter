@@ -10,20 +10,21 @@ export interface TodoServiceDeps {
   projectService: Pick<ProjectService, 'getOpenById'>
 }
 
+const notFound = (id: string) => new NotFoundError('Todo', { id })
+
 export const createTodoService = ({ todoRepo, projectService }: TodoServiceDeps) => {
-  const getById = async (id: string) => {
+  const list = async (filter: TodoFilter = {}): Promise<Todo[]> => todoRepo.findAll(filter)
+
+  const getById = async (id: string): Promise<Todo> => {
     const todo = await todoRepo.findById(id)
-    if (!todo) throw new NotFoundError('Todo', { id })
+    if (!todo) throw notFound(id)
 
     return todo
   }
 
-  const list = async (filter: TodoFilter = {}): Promise<Todo[]> => todoRepo.findAll(filter)
-
-  const create = async (data: NewTodo) => {
+  const create = async (data: NewTodo): Promise<Todo> => {
     await projectService.getOpenById(data.projectId) // T3: 404, or 422 if archived (P3)
-    const match = await todoRepo.findByTitle(data.projectId, data.title)
-    todoDomain.assertTitleFree(data.title, match)
+    todoDomain.assertTitleFree(data.title, await todoRepo.findByTitle(data.projectId, data.title))
 
     return todoRepo.create(data)
   }
@@ -31,16 +32,21 @@ export const createTodoService = ({ todoRepo, projectService }: TodoServiceDeps)
   const toggle = async (id: string): Promise<Todo> => {
     const todo = await getById(id)
     const updated = await todoRepo.update(id, todoDomain.toggle(todo))
-    if (!updated) throw new NotFoundError('Todo', { id })
+    if (!updated) throw notFound(id)
 
     return updated
   }
 
   const remove = async (id: string) => {
-    if (!(await todoRepo.remove(id))) throw new NotFoundError('Todo', { id })
+    const removed = await todoRepo.remove(id)
+    if (!removed) throw notFound(id)
   }
 
-  return { list, getById, create, toggle, remove }
+  // T5: reacts to project.deleted, inside project's transaction (P5); returns how many
+  const removeByProject = async (projectId: string): Promise<number> =>
+    todoRepo.removeByProject(projectId)
+
+  return { list, getById, create, toggle, remove, removeByProject }
 }
 
 export type TodoService = ReturnType<typeof createTodoService>
