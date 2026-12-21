@@ -9,7 +9,7 @@ The target is [ARCHITECTURE.md](./ARCHITECTURE.md); the reasons are in [ADR 0001
 | 003  | `chore/003-lint-boundaries`      | lint the layer directions (`app → modules → core → shared`) and the pure `domain`, `model`, `events` files      | done    |
 | 004  | `refactor/004-rename-modules`    | `src/features/` → `src/modules/` (alias, lint, build script, docs)                                              | done    |
 | 005  | `refactor/005-module-owns-model` | `core/database/models/todo.ts` → `modules/todo/todo.model.ts`; `core/database` keeps connection + table runner  | done    |
-| 006  | `refactor/006-todo-domain`       | `todo.domain.ts` (T4) with pure tests; service calls it                                                         | planned |
+| 006  | `refactor/006-todo-domain`       | `todo.domain.ts` (T2, T4) with pure tests; service calls it                                                     | done    |
 | 007  | `feat/007-core-events`           | `core/events`: typed in-process event bus (publish awaited, subscribe in `index`)                               | planned |
 | 008  | `feat/008-project-module`        | `project` module (P1–P5), `todo.projectId` (T2, T3, T5), OpenAPI, tests                                         | planned |
 
