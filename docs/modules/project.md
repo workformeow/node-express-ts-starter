@@ -2,7 +2,7 @@
 
 A named list that groups todos. It sits **below** `todo` in the module graph: it knows nothing about todos and tells them what happened through events.
 
-> **Status:** planned in step 007 ([ROADMAP.md](../ROADMAP.md)).
+> **Status:** planned in step 008 ([ROADMAP.md](../ROADMAP.md)).
 
 ## Model
 

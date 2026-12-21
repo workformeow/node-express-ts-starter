@@ -143,21 +143,21 @@ Each test layer has one job. Together they cover every rule without testing anyt
 
 ## 9. Language mapping
 
-| Concept       | Node (this repo)                           | Python                                 | Go                                     |
-| ------------- | ------------------------------------------ | -------------------------------------- | -------------------------------------- |
-| Module        | `src/modules/todo/`                        | `app/modules/todo/`                    | `internal/modules/todo/` (one package) |
-| Public API    | `index.ts` exports                         | `__init__.py` + `__all__`              | exported (capitalised) identifiers     |
-| Internals     | other files (import ban in lint)           | `_`-prefixed or import-linter contract | unexported identifiers                 |
-| Controller    | `todo.controller.ts`                       | `router.py` (FastAPI)                  | `handler.go`                           |
-| Validation    | Zod `todo.schema.ts`                       | Pydantic `schemas.py`                  | struct tags + validator                |
-| Boundary lint | ESLint (`boundaries`, `import-x/no-cycle`) | `import-linter`                        | Go `internal/` + `depguard`            |
-| Tests         | Vitest, `*.test.ts` beside file            | pytest, `tests/` mirror                | `go test`, `*_test.go` beside file     |
+| Concept       | Node (this repo)                                      | Python                                 | Go                                     |
+| ------------- | ----------------------------------------------------- | -------------------------------------- | -------------------------------------- |
+| Module        | `src/modules/todo/`                                   | `app/modules/todo/`                    | `internal/modules/todo/` (one package) |
+| Public API    | `index.ts` exports                                    | `__init__.py` + `__all__`              | exported (capitalised) identifiers     |
+| Internals     | other files (import ban in lint)                      | `_`-prefixed or import-linter contract | unexported identifiers                 |
+| Controller    | `todo.controller.ts`                                  | `router.py` (FastAPI)                  | `handler.go`                           |
+| Validation    | Zod `todo.schema.ts`                                  | Pydantic `schemas.py`                  | struct tags + validator                |
+| Boundary lint | ESLint (`no-restricted-imports`, `import-x/no-cycle`) | `import-linter`                        | Go `internal/` + `depguard`            |
+| Tests         | Vitest, `*.test.ts` beside file                       | pytest, `tests/` mirror                | `go test`, `*_test.go` beside file     |
 
 ## 10. How each rule is enforced
 
 | Rule                                                               | Enforced by                                                   |
 | ------------------------------------------------------------------ | ------------------------------------------------------------- |
-| Layer directions (§2)                                              | lint (boundaries)                                             |
+| Layer directions (§2)                                              | lint (restricted imports)                                     |
 | No import of another module's internals (§4)                       | lint (restricted imports)                                     |
 | No cycles between modules (§6)                                     | lint (`no-cycle`)                                             |
 | Business layers know no HTTP; only repository talks to the DB (§3) | lint (per-file restricted imports)                            |

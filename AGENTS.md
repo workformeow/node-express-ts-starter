@@ -2,7 +2,7 @@
 
 Rules for AI assistants (and humans) working in this repo. The pattern itself (modules, public APIs, ownership, events, test layers) is language-neutral and lives in [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): read it first. This file holds the Node/TypeScript rules and the _why_ the code can't show, pointing at real files. Docs are updated **before** code (see [`CONTRIBUTING.md`](./CONTRIBUTING.md)); if docs and code disagree after a PR, fix them in that PR.
 
-> **Status: migrating to a modular monolith.** This file describes the target. Until a [ROADMAP](./docs/ROADMAP.md) step lands, the code still has the old shape for it: `src/features/` instead of `src/modules/` (003), models in `core/database/models/` (004), no `todo.domain.ts` (005), no `core/events` (006), no `project` module (007). Follow the target for new code; leave old code to its step.
+> **Status: migrating to a modular monolith.** This file describes the target. Until a [ROADMAP](./docs/ROADMAP.md) step lands, the code still has the old shape for it: `src/features/` instead of `src/modules/` (004), models in `core/database/models/` (005), no `todo.domain.ts` (006), no `core/events` (007), no `project` module (008). Follow the target for new code; leave old code to its step.
 
 ## 1. Project
 
@@ -32,25 +32,31 @@ src/
   routes.ts    # mounts every module router
 ```
 
-Imports flow one way: `app → modules → core → shared` (lint-enforced). Between modules: only through the public API, only down the graph `todo → project`.
+Imports flow one way: `app → modules → core → shared`. Between modules: only through the public API, only down the graph `todo → project`. Lint enforces it in `eslint.config.mjs`:
+
+| Files                       | Must NOT import                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `src/shared/**`             | `@/core`, any module, `@/app`, `@/routes`, `@/main` (tests included)                                               |
+| `src/core/**`               | any module, `@/app`, `@/routes`, `@/main` (tests included)                                                         |
+| a module's production files | another module's internals (`@/modules/<name>/*`), `@/app`, `@/routes`, `@/main`; e2e tests may import `createApp` |
 
 ### Inside a module
 
-| File                 | Role                                                                                                                 | Must NOT import                                            |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `todo.model.ts`      | `CREATE TABLE` + model type (`Todo`); the module owns the table                                                      | anything but `shared`                                      |
-| `todo.type.ts`       | shapes derived from the model (`NewTodo`, `TodoChanges`)                                                             | Express, DB, `@/core/http`, `HttpStatus`                   |
-| `todo.domain.ts`     | **pure** rules (`toggle`, `assertOpen`); throws domain errors                                                        | same + repository, service, other modules, `@/core/events` |
-| `todo.service.ts`    | use cases: load → domain → save → publish; calls other modules' APIs                                                 | Express, DB, `@/core/http`, `HttpStatus`                   |
-| `todo.repository.ts` | all SQL of the module; maps rows → models                                                                            | Express, `@/core/http`, `HttpStatus`                       |
-| `todo.events.ts`     | events this module publishes (name + payload type), when it has any                                                  | anything but the model                                     |
-| `todo.schema.ts`     | Zod schemas grouped per route by `params`/`query`/`body`                                                             | DB                                                         |
-| `todo.controller.ts` | Express handlers                                                                                                     | DB                                                         |
-| `todo.routes.ts`     | router: `validateRequest(...)` then the handler                                                                      | DB                                                         |
-| `index.ts`           | public API + composition root: wires repo → service → controller → router, subscribes to events, registers the table | —                                                          |
-| `todo.e2e.test.ts`   | one journey through the real `createApp()`                                                                           | —                                                          |
+| File                 | Role                                                                                                                 | Must NOT import                                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `todo.model.ts`      | `CREATE TABLE` + model type (`Todo`); the module owns the table                                                      | anything but `@/shared`                                                                                                   |
+| `todo.type.ts`       | shapes derived from the model (`NewTodo`, `TodoChanges`)                                                             | Express, DB, `@/core/http`, `HttpStatus`                                                                                  |
+| `todo.domain.ts`     | **pure** rules (`toggle`, `assertOpen`); throws domain errors                                                        | all but `./*.model`, `./*.type`, `@/core/error`, `@/shared` (no `HttpStatus`), so no Express, DB, `node:*`, other modules |
+| `todo.service.ts`    | use cases: load → domain → save → publish; calls other modules' APIs                                                 | Express, DB, `@/core/http`, `HttpStatus`                                                                                  |
+| `todo.repository.ts` | all SQL of the module; maps rows → models                                                                            | Express, `@/core/http`, `HttpStatus`                                                                                      |
+| `todo.events.ts`     | events this module publishes (name + payload type), when it has any                                                  | anything but `./*.model` and `@/shared`                                                                                   |
+| `todo.schema.ts`     | Zod schemas grouped per route by `params`/`query`/`body`                                                             | DB                                                                                                                        |
+| `todo.controller.ts` | Express handlers                                                                                                     | DB                                                                                                                        |
+| `todo.routes.ts`     | router: `validateRequest(...)` then the handler                                                                      | DB                                                                                                                        |
+| `index.ts`           | public API + composition root: wires repo → service → controller → router, subscribes to events, registers the table | —                                                                                                                         |
+| `todo.e2e.test.ts`   | one journey through the real `createApp()`                                                                           | —                                                                                                                         |
 
-The "Must NOT import" column is lint-enforced: one `restrictImports(files, ...bans)` line per layer in `eslint.config.mjs`. Don't `eslint-disable` it; move the code. "DB" = the connection and driver; models are allowed everywhere as `import type` (`allowTypeImports`). `NO_DB` lists only what the starter uses — add your driver/ORM there when a project adopts one.
+The "Must NOT import" column is lint-enforced: one `restrictImports(files, ...bans)` line per layer in `eslint.config.mjs` (the `model`, `domain` and `events` rules are in place before those files exist). Don't `eslint-disable` it; move the code. "DB" = the connection and driver; models are allowed everywhere as `import type` (`allowTypeImports`). `NO_DB` lists only what the starter uses — add your driver/ORM there when a project adopts one.
 
 - **Models live in their module** (`<module>.model.ts`): DDL + model type. `index.ts` registers the DDL with `core/database`, which creates tables in module dependency order (a referenced table first). Other modules import the model as `import type` through the owner's public API.
 - **Domain** holds the rules a product owner would recognise, as plain functions over models: `toggle(todo) → TodoChanges`, `assertOpen(project)` throws `BusinessRuleError`. No DB, no clock/random unless passed in. If a service has an `if` that encodes a rule, move it here.

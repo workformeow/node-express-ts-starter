@@ -28,7 +28,7 @@ Loaded from `.env` if present (`process.loadEnvFile()`), never overriding variab
 | `PORT`                | `3000`                  |                                                           |
 | `BASE_URL`            | `http://localhost:3000` | Shown in the startup log                                  |
 | `CORS_ORIGINS`        | (empty)                 | Production only (development allows all). Comma-separated |
-| `LOG_LEVEL`           | `info`                  | `error` `warn` `info` `http` `verbose` `debug`            |
+| `LOG_LEVEL`           | `info`                  | `.env.example` sets `http` to show request lines locally  |
 | `LOG_FILE`            | `false`                 | `true` also writes daily JSON files to `logs/`            |
 | `SHUTDOWN_TIMEOUT_MS` | `10000`                 | Max time for graceful shutdown                            |
 
@@ -67,11 +67,11 @@ Loaded from `.env` if present (`process.loadEnvFile()`), never overriding variab
 | `PATCH`  | `/todos/:id/toggle` | 200     | 404, 422 id is not a UUID |
 | `DELETE` | `/todos/:id`        | 200     | 404, 422 id is not a UUID |
 
-Planned in step 007: `/projects` (CRUD + archive) and `projectId` on todos. Rules and endpoints per module: [`docs/modules/`](./docs/modules/).
+Planned in step 008: `/projects` (CRUD + archive) and `projectId` on todos. Rules and endpoints per module: [`docs/modules/`](./docs/modules/).
 
 Every response is `{ "message": "...", "timestamp": "ISO-8601", "data": … }`. Todos live in an in-memory SQLite DB and reset on restart.
 
-**Docs:** `GET /docs` (Scalar UI, can send test requests) and `GET /docs/openapi.json`. The spec lives in `src/modules/docs/spec/` (`src/features/` until step 003) (`openapi.yaml` + `paths/` + `components/`); import the JSON into Postman to get a collection.
+**Docs:** `GET /docs` (Scalar UI, can send test requests) and `GET /docs/openapi.json`. The spec lives in `src/modules/docs/spec/` (`src/features/` until step 004) (`openapi.yaml` + `paths/` + `components/`); import the JSON into Postman to get a collection.
 
 ## Architecture
 
@@ -92,7 +92,7 @@ Every response is `{ "message": "...", "timestamp": "ISO-8601", "data": … }`. 
 
 ## Logging
 
-Winston: colored lines in development, JSON in production. `LOG_FILE=true` adds `logs/YYYY-MM-DD.log` (14 days) and `YYYY-MM-DD.error.log` (30 days). Request lines (morgan) log at `http` level — set `LOG_LEVEL=http` to see them.
+Winston: colored lines in development, JSON in production. `LOG_FILE=true` adds `logs/YYYY-MM-DD.log` (14 days) and `YYYY-MM-DD.error.log` (30 days). Request lines (morgan) log at `http` level: shown with `LOG_LEVEL=http` (the `.env.example` value), hidden at the `info` default, so production logs no line per request unless asked. Levels: `error` `warn` `info` `http` `verbose` `debug`.
 
 ## Docker
 

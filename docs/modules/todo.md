@@ -2,14 +2,14 @@
 
 The reference module: copy its shape for a new one. It depends on `project` (call down) and reacts to its events.
 
-> **Status:** T1, T4 are in the code. T2, T3, T5 and `projectId` arrive in step 007 ([ROADMAP.md](../ROADMAP.md)); until then a title is unique across all todos.
+> **Status:** T1, T4 are in the code. T2, T3, T5 and `projectId` arrive in step 008 ([ROADMAP.md](../ROADMAP.md)); until then a title is unique across all todos.
 
 ## Model
 
 | Field       | Type     | Notes                         |
 | ----------- | -------- | ----------------------------- |
 | `id`        | UUID     |                               |
-| `projectId` | UUID     | FK → `projects.id` (step 007) |
+| `projectId` | UUID     | FK → `projects.id` (step 008) |
 | `title`     | string   | trimmed, 1–200 chars          |
 | `done`      | boolean  | default `false`               |
 | `createdAt` | datetime |                               |
