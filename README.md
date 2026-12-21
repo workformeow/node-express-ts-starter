@@ -71,7 +71,7 @@ Planned in step 008: `/projects` (CRUD + archive) and `projectId` on todos. Rule
 
 Every response is `{ "message": "...", "timestamp": "ISO-8601", "data": … }`. Todos live in an in-memory SQLite DB and reset on restart.
 
-**Docs:** `GET /docs` (Scalar UI, can send test requests) and `GET /docs/openapi.json`. The spec lives in `src/modules/docs/spec/` (`src/features/` until step 004) (`openapi.yaml` + `paths/` + `components/`); import the JSON into Postman to get a collection.
+**Docs:** `GET /docs` (Scalar UI, can send test requests) and `GET /docs/openapi.json`. The spec lives in `src/modules/docs/spec/` (`openapi.yaml` + `paths/` + `components/`); import the JSON into Postman to get a collection.
 
 ## Architecture
 

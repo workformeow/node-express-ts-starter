@@ -30,9 +30,9 @@ const NO_DB = {
   allowTypeImports: true, // models are shared by every layer as types
   message: 'Only *.repository.ts talks to the DB. Use `import type` for models.',
 }
-const NO_FEATURE_INTERNALS = {
-  group: ['@/features/*/*'],
-  message: 'Import another module via its public API (@/features/<name>).',
+const NO_MODULE_INTERNALS = {
+  group: ['@/modules/*/*'],
+  message: 'Import another module via its public API (@/modules/<name>).',
 }
 
 // ── Direction rules (AGENTS.md §2): app → modules → core → shared ─────────────
@@ -42,7 +42,7 @@ const NO_APP = {
   message: 'Only the app composes modules; nothing imports it back (e2e tests excepted).',
 }
 const NO_MODULES = {
-  group: ['@/features', '@/features/*'],
+  group: ['@/modules', '@/modules/*'],
   message: 'core and shared know no module. A module rule belongs in its module (ARCHITECTURE §2).',
 }
 const NO_CORE = {
@@ -56,19 +56,19 @@ const DOMAIN_ONLY = {
   group: [
     // no bare '@/core' here: gitignore-style can't un-ban a file under a banned folder
     ...['@/core/*', '!@/core/error'],
-    ...['@/features', '@/features/*'],
+    ...['@/modules', '@/modules/*'],
     ...['./*', '!./*.model', '!./*.type'],
     ...['express', 'node:*'],
   ],
   message: 'Domain is pure: import only ./<m>.model, ./<m>.type, @/core/error and @/shared.',
 }
 const MODEL_ONLY = {
-  group: ['@/core', '@/core/*', '@/features', '@/features/*', './*', 'express', 'node:*'],
+  group: ['@/core', '@/core/*', '@/modules', '@/modules/*', './*', 'express', 'node:*'],
   message: 'A model is the table and its type: import only @/shared.',
 }
 const EVENTS_ONLY = {
   group: [
-    ...['@/core', '@/core/*', '@/features', '@/features/*'],
+    ...['@/core', '@/core/*', '@/modules', '@/modules/*'],
     ...['./*', '!./*.model'],
     ...['express', 'node:*'],
   ],
@@ -84,7 +84,7 @@ const NO_TESTING = {
   group: ['@/core/testing', '@/core/testing/*'],
   message: 'Test helpers are for *.test.ts only.',
 }
-const ALWAYS_BANNED = [NO_FEATURE_INTERNALS, NO_PARENT_RELATIVE]
+const ALWAYS_BANNED = [NO_MODULE_INTERNALS, NO_PARENT_RELATIVE]
 // Production code also may not reach test helpers; *.test.ts gets ALWAYS_BANNED only
 const PROD_BANNED = [...ALWAYS_BANNED, NO_TESTING]
 
@@ -184,7 +184,7 @@ export default defineConfig(
       ],
       'import/consistent-type-specifier-style': ['error', 'prefer-top-level'],
       'import/no-duplicates': 'error',
-      'import/no-cycle': 'error', // features may import each other, but only one way
+      'import/no-cycle': 'error', // modules may import each other, but only one way
       'import/order': [
         'error',
         {
@@ -209,22 +209,22 @@ export default defineConfig(
   // Directions (AGENTS.md §2). Module files repeat NO_APP in each layer below
   restrictImports(['src/shared/**/*.ts'], NO_CORE, NO_MODULES, NO_APP),
   restrictImports(['src/core/**/*.ts'], NO_MODULES, NO_APP),
-  restrictImports(['src/features/**/*.ts'], NO_APP),
+  restrictImports(['src/modules/**/*.ts'], NO_APP),
 
   // Module layers (AGENTS.md §2)
   restrictImports(
-    ['src/features/**/*.{service,type}.ts'],
+    ['src/modules/**/*.{service,type}.ts'],
     NO_APP,
     NO_EXPRESS,
     NO_HTTP_STATUS,
     NO_HTTP,
     NO_DB
   ),
-  restrictImports(['src/features/**/*.repository.ts'], NO_APP, NO_EXPRESS, NO_HTTP_STATUS, NO_HTTP),
-  restrictImports(['src/features/**/*.{controller,routes,schema}.ts'], NO_APP, NO_DB),
-  restrictImports(['src/features/**/*.domain.ts'], NO_HTTP_STATUS, DOMAIN_ONLY),
-  restrictImports(['src/features/**/*.model.ts'], MODEL_ONLY),
-  restrictImports(['src/features/**/*.events.ts'], EVENTS_ONLY),
+  restrictImports(['src/modules/**/*.repository.ts'], NO_APP, NO_EXPRESS, NO_HTTP_STATUS, NO_HTTP),
+  restrictImports(['src/modules/**/*.{controller,routes,schema}.ts'], NO_APP, NO_DB),
+  restrictImports(['src/modules/**/*.domain.ts'], NO_HTTP_STATUS, DOMAIN_ONLY),
+  restrictImports(['src/modules/**/*.model.ts'], MODEL_ONLY),
+  restrictImports(['src/modules/**/*.events.ts'], EVENTS_ONLY),
 
   // env.ts loads env and logs before the logger exists
   {

@@ -2,7 +2,7 @@
 
 Rules for AI assistants (and humans) working in this repo. The pattern itself (modules, public APIs, ownership, events, test layers) is language-neutral and lives in [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): read it first. This file holds the Node/TypeScript rules and the _why_ the code can't show, pointing at real files. Docs are updated **before** code (see [`CONTRIBUTING.md`](./CONTRIBUTING.md)); if docs and code disagree after a PR, fix them in that PR.
 
-> **Status: migrating to a modular monolith.** This file describes the target. Until a [ROADMAP](./docs/ROADMAP.md) step lands, the code still has the old shape for it: `src/features/` instead of `src/modules/` (004), models in `core/database/models/` (005), no `todo.domain.ts` (006), no `core/events` (007), no `project` module (008). Follow the target for new code; leave old code to its step.
+> **Status: migrating to a modular monolith.** This file describes the target. Until a [ROADMAP](./docs/ROADMAP.md) step lands, the code still has the old shape for it: models in `core/database/models/` (005), no `todo.domain.ts` (006), no `core/events` (007), no `project` module (008). Follow the target for new code; leave old code to its step.
 
 ## 1. Project
 
