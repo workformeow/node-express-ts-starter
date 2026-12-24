@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { createTestDb } from '@/core/testing'
-import { PROJECT_TABLE } from './project.model'
 import { createProjectRepository } from './project.repository'
 
 const MISSING_ID = 'missing-id'
 
-const makeRepo = () => createProjectRepository(createTestDb(PROJECT_TABLE))
+const makeRepo = () => createProjectRepository(createTestDb())
 
 describe('createProjectRepository', () => {
   it('creates an open project with a UUID', async () => {

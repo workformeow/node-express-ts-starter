@@ -3,18 +3,17 @@ import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { errorHandler } from '@/core/http'
 import { createTestDb } from '@/core/testing'
-import { createProjectModule, PROJECT_TABLE } from '@/modules/project'
+import { createProjectModule } from '@/modules/project'
 import { ERRORS, HttpStatus } from '@/shared/consts'
 import type { AppResponse } from '@/shared/types'
 import { createTodoModule } from './index'
-import { TODO_TABLE } from './todo.model'
 import type { Todo } from './todo.model'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 // The todo router on a fresh DB, wired exactly as index.ts wires the app
 const buildApp = async () => {
-  const db = createTestDb(PROJECT_TABLE, TODO_TABLE)
+  const db = createTestDb()
   const project = createProjectModule(db)
   const { todoRouter } = createTodoModule(db, project)
   const home = await project.projectService.create({ name: 'Home' })

@@ -7,13 +7,12 @@ import { ERRORS, HttpStatus } from '@/shared/consts'
 import type { AppResponse } from '@/shared/types'
 import { createProjectModule } from './index'
 import { PROJECT_MESSAGE } from './project.const'
-import { PROJECT_TABLE } from './project.model'
 import type { Project } from './project.model'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 const buildApp = () => {
-  const { projectRouter } = createProjectModule(createTestDb(PROJECT_TABLE))
+  const { projectRouter } = createProjectModule(createTestDb())
 
   const app = express()
   app.use(express.json())

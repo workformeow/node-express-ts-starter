@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { createTestDb } from '@/core/testing'
-import { createProjectModule, PROJECT_TABLE } from '@/modules/project'
-import { TODO_TABLE } from './todo.model'
+import { createProjectModule } from '@/modules/project'
 import { createTodoRepository } from './todo.repository'
 import type { Todo } from './todo.model'
 
@@ -10,7 +9,7 @@ const MISSING_ID = 'missing-id'
 
 // A repo on a fresh DB, plus two projects to file todos under
 const setup = async () => {
-  const db = createTestDb(PROJECT_TABLE, TODO_TABLE)
+  const db = createTestDb()
   const { projectService } = createProjectModule(db)
   const home = await projectService.create({ name: 'Home' })
   const work = await projectService.create({ name: 'Work' })

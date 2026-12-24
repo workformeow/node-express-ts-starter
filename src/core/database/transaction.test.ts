@@ -1,24 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import { createTestDb } from '@/core/testing'
+import { createTables } from './tables'
 import { connectionFor, withTransaction } from './transaction'
-import type { DatabaseSync } from 'node:sqlite'
+import type { Database } from './open'
 
 const PARENTS = 'CREATE TABLE parents (id TEXT PRIMARY KEY)'
 const CHILDREN = 'CREATE TABLE children (id TEXT PRIMARY KEY, parentId TEXT NOT NULL)'
 
+// The app's tables plus these test-only ones
+const testDbWith = (...tables: string[]) => {
+  const db = createTestDb()
+  createTables(db, ...tables)
+  return db
+}
+
 // Written like a repository: every query goes through connectionFor(db)
-const addParent = (db: DatabaseSync, id: string) =>
+const addParent = (db: Database, id: string) =>
   connectionFor(db).prepare('INSERT INTO parents (id) VALUES (?)').run(id)
-const addChild = (db: DatabaseSync, id: string, parentId: string) =>
+const addChild = (db: Database, id: string, parentId: string) =>
   connectionFor(db).prepare('INSERT INTO children (id, parentId) VALUES (?, ?)').run(id, parentId)
-const countParents = (db: DatabaseSync) =>
+const countParents = (db: Database) =>
   (db.prepare('SELECT COUNT(*) AS n FROM parents').get() as { n: number }).n
-const countChildren = (db: DatabaseSync) =>
+const countChildren = (db: Database) =>
   (db.prepare('SELECT COUNT(*) AS n FROM children').get() as { n: number }).n
 
 describe('withTransaction', () => {
   it('commits the work and returns its result', async () => {
-    const db = createTestDb(PARENTS)
+    const db = testDbWith(PARENTS)
 
     const result = await withTransaction(db, async () => {
       addParent(db, 'p1')
@@ -31,7 +39,7 @@ describe('withTransaction', () => {
   })
 
   it('rolls back every table and rethrows when the work throws', async () => {
-    const db = createTestDb(PARENTS, CHILDREN)
+    const db = testDbWith(PARENTS, CHILDREN)
     addParent(db, 'p1')
     addChild(db, 'c1', 'p1')
 
@@ -47,7 +55,7 @@ describe('withTransaction', () => {
   })
 
   it('joins an open transaction, so the outer one decides', async () => {
-    const db = createTestDb(PARENTS)
+    const db = testDbWith(PARENTS)
 
     const outer = withTransaction(db, async () => {
       await withTransaction(db, async () => void addParent(db, 'p1'))

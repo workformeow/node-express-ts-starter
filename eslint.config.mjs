@@ -112,7 +112,7 @@ const restrictModuleImports = (files, ...bans) => restrictImports(files, NO_APP,
 
 const BUSINESS = [NO_HTTP_STATUS] // no layer below the controller picks a status
 
-const TESTS = ['**/*.test.ts']
+const TESTS = ['**/*.test.ts', 'src/test-setup.ts']
 
 export default defineConfig(
   { ignores: ['node_modules/**', 'dist/**', 'coverage/**', 'eslint.config.mjs'] },

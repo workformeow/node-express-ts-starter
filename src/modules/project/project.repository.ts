@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { connectionFor } from '@/core/database'
+import type { Database } from '@/core/database'
 import type { Project } from './project.model'
 import type { NewProject, ProjectChanges } from './project.type'
-import type { DatabaseSync } from 'node:sqlite'
 
 type ProjectRow = {
   id: string
@@ -18,7 +18,7 @@ const mapProject = (row: ProjectRow): Project => ({
   createdAt: new Date(row.createdAt),
 })
 
-export const createProjectRepository = (db: DatabaseSync) => {
+export const createProjectRepository = (db: Database) => {
   // Runs on the open transaction, if the caller is inside one
   const prepare = (query: string) => connectionFor(db).prepare(query)
 
