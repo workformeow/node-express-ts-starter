@@ -56,13 +56,14 @@ export const createProjectService = ({ projectRepo, events, transaction }: Proje
     return updated
   }
 
-  // P5: the delete and every subscriber's cleanup commit or roll back together
+  // P5: subscribers delete their rows first, then the project; all commit or roll back together
   const remove = async (id: string) =>
     transaction(async () => {
+      await getById(id)
+      await events.publish('project.deleted', { projectId: id })
+
       const removed = await projectRepo.remove(id)
       if (!removed) throw notFound(id)
-
-      await events.publish('project.deleted', { projectId: id })
     })
 
   return { list, getById, getOpenById, create, rename, archive, remove }

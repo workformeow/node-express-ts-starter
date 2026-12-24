@@ -26,7 +26,7 @@ describe('createTodoModule', () => {
     expect(left.map((todo) => todo.title)).toEqual(['Ship it'])
   })
 
-  it('without the T5 subscriber, the deferred foreign key keeps the project (safety net)', async () => {
+  it('without the T5 subscriber, the foreign key keeps the project (safety net)', async () => {
     const { project, home, todoRepo } = await setup() // createTodoModule never called
     await todoRepo.create({ projectId: home.id, title: 'Buy milk' })
 
