@@ -174,4 +174,4 @@ Lint guards the module boundaries, the core of the pattern. Inside a module it c
 | Domain is pure (§3)                                                | lint (no HTTP, no DB) + review     |
 | `core` holds no rules (§2)                                         | review, using the core test        |
 | Only the owner writes a table (§5)                                 | review                             |
-| Docs change with the code                                          | CI (`docs` job) + PR template      |
+| Docs change with the code                                          | CI (`pr-rules` job) + PR template  |
