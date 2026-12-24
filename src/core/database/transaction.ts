@@ -30,7 +30,7 @@ export const withTransaction = async <T>(db: Database, work: () => Promise<T>): 
     db.exec('COMMIT')
     return result
   } catch (error) {
-    db.exec('ROLLBACK')
+    if (db.isTransaction) db.exec('ROLLBACK') // SQLite may have rolled back already: keep the real error
     throw error
   }
 }

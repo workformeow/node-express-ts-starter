@@ -4,7 +4,8 @@ export const TODO_TABLE = `CREATE TABLE IF NOT EXISTS todos (
   projectId TEXT NOT NULL REFERENCES projects(id),
   title TEXT NOT NULL,
   done INTEGER NOT NULL DEFAULT 0,
-  createdAt TEXT NOT NULL
+  createdAt TEXT NOT NULL,
+  UNIQUE (projectId, title) -- backs T2
 )`
 
 export interface Todo {
