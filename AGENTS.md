@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Rules for AI assistants (and humans) working in this repo. The pattern itself (modules, public APIs, ownership, events, test layers) is language-neutral and lives in [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): read it first. This file holds the Node/TypeScript rules and the _why_ the code can't show, pointing at real files. Docs are updated **before** code (see [`CONTRIBUTING.md`](./CONTRIBUTING.md)); if docs and code disagree after a PR, fix them in that PR.
+Rules for AI assistants (and humans) working in this repo. The pattern itself (modules, public APIs, ownership, events, test layers) is language-neutral and lives in [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): read it first. This file holds the Node/TypeScript rules and the _why_ the code can't show, pointing at real files. **How a change goes from idea to commit is in [`CONTRIBUTING.md`](./CONTRIBUTING.md): read it before starting one** (§7 has the short form). A PR never leaves docs and code disagreeing.
 
 ## 1. Project
 
@@ -142,17 +142,17 @@ It must keep 4 params (`error, req, res, _next`) — Express spots error middlew
 
 ## 5. Adding a module
 
-Docs first: write `docs/modules/<module>.md` (model, numbered rules, public API, endpoints) and add the module to the graph in ARCHITECTURE §6. Then copy `src/modules/todo/` and rename, working inside out:
+Start with a draft of `docs/modules/<module>.md` (model, numbered rules, public API, endpoints, its place in the graph of ARCHITECTURE §6) and wait for the owner's OK. Then copy `src/modules/todo/` and rename, working inside out:
 
 1. `model` (table + type) → 2. `type` → 3. `domain` → 4. `repository` → 5. `service` (+ `events` if it publishes) → 6. `schema` → 7. `controller` + `routes` → 8. `index.ts` (wire, subscribe, export the public API and the table DDL) → 9. add its table to `src/tables.ts` (after the tables it references) and mount its router in `src/routes.ts`.
 
-Then: messages in `SUCCESS`/`ERRORS` or `<module>.const.ts`; connections register cleanup with `onShutdown` where they're created. After manual testing (Postman or `/docs`), add tests (§6) and the OpenAPI path under `src/modules/docs/spec/paths/<module>/`, referenced from `openapi.yaml` (`npm run build` copies `spec/` into `dist/`).
+Then: messages in `SUCCESS`/`ERRORS` or `<module>.const.ts`; connections register cleanup with `onShutdown` where they're created. After the owner has tested by hand (Postman or `/docs`) and said OK, add tests (§6), bring the module doc and the graph in ARCHITECTURE §6 up to date, and add the OpenAPI path under `src/modules/docs/spec/paths/<module>/`, referenced from `openapi.yaml` (`npm run build` copies `spec/` into `dist/`).
 
 ## 6. Testing (Vitest)
 
 The layers and what each proves: ARCHITECTURE §8. Node specifics:
 
-- **Write tests only when the developer asks.** A module "looking done" is not a request.
+- **Tests come after the owner's OK**, as their own commit, never during the rounds. A module "looking done" is not an OK; the OK is all it takes, no separate request.
 - `<name>.test.ts` next to the file. One `describe` per export (e2e: per module API, e.g. `'todos API'`), one `it` per behavior, **named by outcome and prefixed with the rule id** when it covers one: `it('T3: refuses a todo for an archived project')`. Arrange / Act / Assert, no loops or branches in a test.
 - **Domain:** plain unit tests, no DB. Every rule and branch of `<module>.domain.ts`; this is where coverage should be highest.
 - **Real repository, fresh DB per test.** Repository, service and HTTP tests run the real `create<Module>Repository` against the production engine, isolated per test. No hand-written fake repository and no storage mocks: a fake re-implements the SQL, drifts from it, and can't catch what the DB enforces (unique, FK, types, transactions). Tests call `createTestDb()` from `@/core/testing`: a fresh DB with the app's schema, the same `createAppTables` as the app (`src/test-setup.ts` hands it over, so `core` still knows no table). Only `core/testing/db.ts` and `src/test-setup.ts` know the engine. It uses SQLite `:memory:` here, a convenience of SQLite, not the rule. For Postgres, MySQL, …, rewrite those two files only: a disposable real DB (Testcontainers locally, a service container in CI). Run migrations once in `globalSetup` (in place of `test-setup.ts`); isolate each test with a transaction rolled back in `afterEach` (wire the module on that test's client, `create<Module>Module(client)`, which is why repositories take the connection) or by truncating tables. Use one DB/schema per Vitest worker (`VITEST_POOL_ID`, 1-based since Vitest 5) so files can run in parallel. Don't substitute an emulator (e.g. `pg-mem`): it isn't Postgres.
@@ -171,10 +171,11 @@ The layers and what each proves: ARCHITECTURE §8. Node specifics:
 
 ## 7. Done, commits, git
 
-- **Done** = docs updated → implemented → manually tested → tests + OpenAPI doc → `npm run fix` and `npm run check` (lint + typecheck + test + build) pass → router mounted. CI runs lint, typecheck, tests and build on every PR/push to `main`, and on PRs also checks the branch name and that `src/` changes come with docs.
+- **Feature** (an API client notices): draft spec → owner OK → code in rounds → the owner tests by hand and says OK → commit code → commit tests → commit docs + OpenAPI. **Upkeep** (nobody notices): agree on the plan → do it → commit. Steps and exceptions: [CONTRIBUTING.md](./CONTRIBUTING.md#workflow).
+- **Done** = the track's steps, the router mounted, and `npm run fix` and `npm run check` (lint + typecheck + test + build) pass. CI runs lint, typecheck, tests and build on every PR/push to `main`, and on PRs also checks the branch name and that `src/` changes come with docs.
 - **Branches:** `<type>/<NNN>-<slug>` from `main`, PR back to `main`, no `develop` ([CONTRIBUTING.md](./CONTRIBUTING.md)).
 - **Commits:** Conventional Commits, imperative English title ≤ 72 chars (`<type>(<scope>): <summary>`; types `feat` `fix` `refactor` `test` `chore` `docs`), bullet body explaining _why_. One logical change per commit. Never commit `.env` or secrets.
-- **Git:** don't `git commit` or `git push` unless asked; otherwise suggest a message.
+- **Git:** in a local session, branch before the first edit and commit when the track says so; never push, open a PR or merge. End with a PR title and description.
 
 ## 8. Swapping the database
 

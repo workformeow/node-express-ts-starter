@@ -131,7 +131,7 @@ src/
 
 ## Contributing
 
-Branches `<type>/<NNN>-<slug>` from `main`, docs first, PR back to `main`: [`CONTRIBUTING.md`](./CONTRIBUTING.md).
+Branches `<type>/<NNN>-<slug>` from `main`, PR back to `main`; a new module starts with a draft spec, tests and final docs follow the owner's OK: [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 
 ## License
 
