@@ -46,18 +46,18 @@ This is the lesson of an earlier project where "modules never import each other"
 
 Same file roles in every language. Names below are the Node ones; see §9 for Python and Go.
 
-| File             | Role                                                                                                         | Depends on                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `<m>.model`      | the table (DDL) and the model type: the module's stored shape                                                | nothing                                                    |
-| `<m>.type`       | shapes derived from the model (`NewTodo`, `TodoChanges`)                                                     | model                                                      |
-| `<m>.domain`     | **pure** rules: decide, compute, throw domain errors. No I/O.                                                | model, type, const (messages), core/error, shared          |
-| `<m>.service`    | use cases: load → domain → save → publish; owns the transaction when a write spans modules                   | domain, repository, other modules' public API, core/events |
-| `<m>.repository` | all SQL of the module; maps rows ↔ models; returns `null`/`false` for "not found"; joins an open transaction | model, DB driver                                           |
-| `<m>.schema`     | request validation per route (`params`/`query`/`body`)                                                       | shared                                                     |
-| `<m>.controller` | HTTP handlers: request → service → response                                                                  | service, schema types                                      |
-| `<m>.routes`     | router: validation, then the handler                                                                         | controller, schema, core/http                              |
-| `<m>.events`     | names and payloads of the events this module publishes                                                       | model                                                      |
-| `index`          | **public API + composition root**: wires repo → service → controller → router, exports what others may use   | everything in the module                                   |
+| File             | Role                                                                                                             | Depends on                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `<m>.model`      | the table definition (DDL, ORM table or model) and the model type: the module's stored shape                     | the DB tool's schema API; lower modules' tables            |
+| `<m>.type`       | shapes derived from the model (`NewTodo`, `TodoChanges`)                                                         | model                                                      |
+| `<m>.domain`     | **pure** rules: decide, compute, throw domain errors. No I/O.                                                    | model, type, const (messages), core/error, shared          |
+| `<m>.service`    | use cases: load → domain → save → publish; owns the transaction when a write spans modules                       | domain, repository, other modules' public API, core/events |
+| `<m>.repository` | all queries of the module; maps rows ↔ models; returns `null`/`false` for "not found"; joins an open transaction | model, DB driver or ORM                                    |
+| `<m>.schema`     | request validation per route (`params`/`query`/`body`)                                                           | shared                                                     |
+| `<m>.controller` | HTTP handlers: request → service → response                                                                      | service, schema types                                      |
+| `<m>.routes`     | router: validation, then the handler                                                                             | controller, schema, core/http                              |
+| `<m>.events`     | names and payloads of the events this module publishes                                                           | model                                                      |
+| `index`          | **public API + composition root**: wires repo → service → controller → router, exports what others may use       | everything in the module                                   |
 
 ```
  routes ─► controller ─► service ─┬─► domain        (pure rules)
@@ -83,17 +83,18 @@ The public API is a contract. It exports:
 - the **service** (or chosen functions of it) other modules may call,
 - **types** callers need (model, input shapes, event payloads),
 - the module's **bus**, if it publishes events,
-- a **factory** that wires the whole module onto a given DB (`createProjectModule(db)`) and its table DDL, so another module's tests can run it for real on a test DB. The app instance is that factory called on the app DB.
+- a **factory** that wires the whole module onto a given DB (`createProjectModule(db)`), so another module's tests can run it for real on a test DB, and its table definition, so the app can create it. The app instance is that factory called on the app DB.
 
 It never exports the repository, the controller, or internal helpers. Another module needs data → it calls the owner's service, which keeps the owner's rules (soft delete, access, archive) in one place.
 
 ## 5. Data ownership
 
-- Every table has **exactly one owner** module; the DDL lives in that module's `model` file.
+- The **DB tool is the project's choice**: raw SQL, any ORM or query builder. The pattern fixes who owns and writes a table and who opens a transaction, never the tool. The starter ships an in-memory DB as an example and for tests; swapping it touches `core/database`, the test DB, the app's table list, and each module's `model` and `repository` (Node: AGENTS §8).
+- Every table has **exactly one owner** module; its definition lives in that module's `model` file.
 - **Only the owner writes** its tables.
 - **Reads** go through the owner's public API. A repository may `JOIN` another module's table only for a read the API can't serve efficiently (a report, a list page); say so in a comment. Never apply the other module's rules by hand in that join: if you need them, call its API.
-- Foreign keys across modules are fine (the DB enforces integrity), but the referenced module must be **below** the referencing one in the dependency graph (§6). Make them **deferred** (checked at commit): the owner of the parent deletes it, subscribers delete their children in the same transaction (§6), and a forgotten subscriber makes the commit fail instead of leaving orphans.
-- `core/database` holds only the connection and a generic runner (`createTables(db, ...ddls)`, later migrations). It knows no table: each module exports its DDL, and the app layer, which already knows every module to mount its router, lists them in one place, referenced tables before referencing ones (the order of the module graph, §6).
+- Foreign keys across modules are fine (the DB enforces integrity), but the referenced module must be **below** the referencing one in the dependency graph (§6). They are plain foreign keys, so they work on every engine: the use case deletes **children before the parent**. The owner of the parent publishes, subscribers delete their children, then the owner deletes the parent, all in one transaction (§6); a forgotten subscriber makes that delete fail on the FK instead of leaving orphans.
+- `core/database` holds only the connection, the transaction runner and a generic table runner (`createTables(db, ...tables)`, later migrations). It knows no table: each module exports its table definition, and the app layer, which already knows every module to mount its router, lists them in one place, referenced tables before referencing ones (the order of the module graph, §6). Test DBs get the same list, so a test sees the app's schema.
 
 ## 6. Between modules
 
@@ -115,7 +116,7 @@ Events:
 - Named `<module>.<past-tense-verb>` (`project.deleted`), payload = ids and the facts subscribers need, never a live object.
 - Declared by the publisher: names and payload types in `<m>.events`, and **its own bus** created from `core/events` and exported from its public API (`projectEvents`). A subscriber imports that bus and subscribes in its `index`, so it depends on the publisher: the same direction as a call-down, and no global list of events anywhere.
 - Delivered **in-process and awaited**, one subscriber after another in subscription order, before the publisher's use case returns.
-- **Published inside the publisher's transaction.** The publishing use case (never a repository: a repository knows only its own tables) opens one transaction, writes, and publishes. The transaction is _ambient_: the runtime carries it (Node `AsyncLocalStorage`, Python `contextvars`, Go `context.Context`) and repositories join it, so neither the event nor the subscriber passes a handle. Any failure, the publisher's or a subscriber's, rolls back everything: a project is never deleted while its todos stay. Awaiting alone is not enough: without the transaction, a failing subscriber fails the request after the publisher's write is already saved.
+- **Published inside the publisher's transaction.** The publishing use case (never a repository: a repository knows only its own tables) opens one transaction, publishes and writes (a delete publishes first, so children go before the parent, §5). The transaction is _ambient_: the runtime carries it (Node `AsyncLocalStorage`, Python `contextvars`, Go `context.Context`) and repositories join it, so neither the event nor the subscriber passes a handle. Any failure, the publisher's or a subscriber's, rolls back everything: a project is never deleted while its todos stay. Awaiting alone is not enough: without the transaction, a failing subscriber fails the request after the publisher's write is already saved.
 - **A subscriber is wiring, the reaction is a use case**: the subscriber's `index` hands the event to its own service (`todoService.removeByProject(projectId)`), so the reaction is tested like any other use case.
 - **Side effects outside the DB** (email, files, calls to other systems) can't be rolled back, so they never run inside that transaction; they run after commit (an outbox, when a project needs one). The starter has none yet.
 - Moving to an outbox/queue later changes `core/events`, not modules.
@@ -160,15 +161,17 @@ Each test layer has one job. Together they cover every rule without testing anyt
 
 ## 10. How each rule is enforced
 
-| Rule                                                               | Enforced by                                                          |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| Layer directions (§2)                                              | lint (restricted imports)                                            |
-| No import of another module's internals (§4)                       | lint (restricted imports)                                            |
-| No cycles between modules (§6)                                     | lint (`no-cycle`)                                                    |
-| Business layers know no HTTP; only repository talks to the DB (§3) | lint (per-file restricted imports)                                   |
-| Calls go one way inside a module (§3)                              | lint (per-file restricted imports)                                   |
-| Repositories query on the open transaction (§6)                    | lint (Node: `connectionFor(db)` only)                                |
-| Domain is pure (§3)                                                | lint (domain may import only model, type, const, core/error, shared) |
-| `core` holds no rules (§2)                                         | review, using the core test                                          |
-| Only the owner writes a table (§5)                                 | review                                                               |
-| Docs change with the code                                          | CI (`docs` job) + PR template                                        |
+Lint guards the module boundaries, the core of the pattern. Inside a module it checks only that business layers know no HTTP and no DB, and never a DB tool's API, so the starter takes any tool without a lint change. The rest is convention, kept in review.
+
+| Rule                                                               | Enforced by                        |
+| ------------------------------------------------------------------ | ---------------------------------- |
+| Layer directions (§2)                                              | lint (restricted imports)          |
+| No import of another module's internals (§4)                       | lint (restricted imports)          |
+| No cycles between modules (§6)                                     | lint (`no-cycle`)                  |
+| Business layers know no HTTP; only repository talks to the DB (§3) | lint (per-file restricted imports) |
+| Calls go one way inside a module (§3)                              | review                             |
+| Repositories query on the open transaction (§6)                    | review                             |
+| Domain is pure (§3)                                                | lint (no HTTP, no DB) + review     |
+| `core` holds no rules (§2)                                         | review, using the core test        |
+| Only the owner writes a table (§5)                                 | review                             |
+| Docs change with the code                                          | CI (`docs` job) + PR template      |
