@@ -2,13 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { BusinessRuleError, ConflictError, NotFoundError } from '@/core/error'
 import { createTestDb } from '@/core/testing'
 import { createProjectModule } from './index'
-import { PROJECT_TABLE } from './project.model'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 // The module wired as index.ts wires the app, on a fresh DB with its own bus
 const setup = () => {
-  const db = createTestDb(PROJECT_TABLE)
+  const db = createTestDb()
   const { projectService, projectEvents } = createProjectModule(db)
 
   return { db, service: projectService, events: projectEvents }

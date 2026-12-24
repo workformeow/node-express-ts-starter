@@ -20,37 +20,15 @@ const NO_HTTP_STATUS = {
   importNames: ['HttpStatus'],
   message: 'Business logic must not pick HTTP status codes. Throw a domain error instead.',
 }
-// Closes the back door around NO_HTTP_STATUS: '@/shared/consts/http-status.const'
-const NO_CONSTS_DEEP = {
-  group: ['@/shared/consts/*'],
-  message: 'Import consts from the @/shared/consts barrel.',
-}
 const NO_HTTP = {
   group: ['@/core/http', '@/core/http/*'],
   message: 'HTTP plumbing belongs in *.routes.ts.',
 }
-// Add your DB driver/ORM here when a project adopts one.
+// Add your DB driver/ORM here when a project adopts one (AGENTS §8).
 const NO_DB = {
   group: ['@/core/database', '@/core/database/*', 'node:sqlite'],
   allowTypeImports: true, // services may name Transaction / TransactionRunner, never the connection
   message: 'Only *.repository.ts talks to the DB; others may `import type` Transaction types.',
-}
-// Calls inside a module go one way: routes → controller → service → domain / repository
-const NO_REPOSITORY = {
-  group: ['./*.repository'],
-  message: 'Only the service and index.ts reach the repository.',
-}
-const NO_DOMAIN = {
-  group: ['./*.domain'],
-  message: 'Only the service calls the domain.',
-}
-const NO_CALLERS = {
-  group: ['./*.controller', './*.routes'],
-  message: 'A lower layer never calls back up to the HTTP side.',
-}
-const NO_SERVICE = {
-  group: ['./*.service'],
-  message: 'A repository never calls back up to the service.',
 }
 const NO_MODULE_INTERNALS = {
   group: ['@/modules/*/*'],
@@ -72,30 +50,6 @@ const NO_CORE = {
   message: 'shared is pure building blocks: it imports only shared.',
 }
 
-// ── Pure module files: allow-list written as "ban all, then un-ban" ────────────
-
-const DOMAIN_ONLY = {
-  group: [
-    // no bare '@/core' here: gitignore-style can't un-ban a file under a banned folder
-    ...['@/core/*', '!@/core/error'],
-    ...['@/modules', '@/modules/*'],
-    ...['./*', '!./*.model', '!./*.type', '!./*.const'],
-    ...['express', 'node:*'],
-  ],
-  message: 'Domain is pure: import only ./<m>.model, .type, .const, @/core/error and @/shared.',
-}
-const MODEL_ONLY = {
-  group: ['@/core', '@/core/*', '@/modules', '@/modules/*', './*', 'express', 'node:*'],
-  message: 'A model is the table and its type: import only @/shared.',
-}
-const EVENTS_ONLY = {
-  group: [
-    ...['@/core', '@/core/*', '@/modules', '@/modules/*'],
-    ...['./*', '!./*.model'],
-    ...['express', 'node:*'],
-  ],
-  message: 'Events declare names and payloads: import only ./<m>.model and @/shared.',
-}
 // Matches the written path, so `@/` aliases pass (import/no-relative-parent-imports
 // judges the resolved path and flags them too)
 const NO_PARENT_RELATIVE = {
@@ -156,9 +110,9 @@ const restrictTestImports = (files, ...bans) => banImports(files, ALWAYS_BANNED,
  */
 const restrictModuleImports = (files, ...bans) => restrictImports(files, NO_APP, ...bans)
 
-const BUSINESS = [NO_HTTP_STATUS, NO_CONSTS_DEEP] // no layer below the controller picks a status
+const BUSINESS = [NO_HTTP_STATUS] // no layer below the controller picks a status
 
-const TESTS = ['**/*.test.ts']
+const TESTS = ['**/*.test.ts', 'src/test-setup.ts']
 
 export default defineConfig(
   { ignores: ['node_modules/**', 'dist/**', 'coverage/**', 'eslint.config.mjs'] },
@@ -242,48 +196,16 @@ export default defineConfig(
   restrictImports(['src/core/**/*.ts'], NO_MODULES, NO_APP),
   restrictModuleImports(['src/modules/**/*.ts']),
 
-  // Module layers (AGENTS.md §2), top to bottom
+  // Module layers (AGENTS.md §2): business layers know no HTTP and no DB; the rest is review
+  restrictModuleImports(['src/modules/**/*.{controller,routes,schema}.ts'], NO_DB),
   restrictModuleImports(
-    ['src/modules/**/*.{controller,routes,schema}.ts'],
-    NO_DB,
-    NO_REPOSITORY,
-    NO_DOMAIN
-  ),
-  restrictModuleImports(
-    ['src/modules/**/*.{service,type}.ts'],
+    ['src/modules/**/*.{type,domain,service}.ts'],
     ...BUSINESS,
     NO_EXPRESS,
     NO_HTTP,
-    NO_DB,
-    NO_CALLERS
+    NO_DB
   ),
-  restrictModuleImports(
-    ['src/modules/**/*.repository.ts'],
-    ...BUSINESS,
-    NO_EXPRESS,
-    NO_HTTP,
-    NO_CALLERS,
-    NO_SERVICE,
-    NO_DOMAIN
-  ),
-  restrictModuleImports(['src/modules/**/*.domain.ts'], ...BUSINESS, DOMAIN_ONLY),
-  restrictModuleImports(['src/modules/**/*.model.ts'], MODEL_ONLY),
-  restrictModuleImports(['src/modules/**/*.events.ts'], EVENTS_ONLY),
-
-  // A repository queries on the open transaction: connectionFor(db).prepare(…), never db.prepare(…)
-  {
-    files: ['src/modules/**/*.repository.ts'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector:
-            "CallExpression[callee.property.name=/^(prepare|exec)$/]:not([callee.object.callee.name='connectionFor'])",
-          message: 'Query through connectionFor(db), or the call runs outside an open transaction.',
-        },
-      ],
-    },
-  },
+  restrictModuleImports(['src/modules/**/*.repository.ts'], ...BUSINESS, NO_EXPRESS, NO_HTTP),
 
   // env.ts loads env and logs before the logger exists
   {

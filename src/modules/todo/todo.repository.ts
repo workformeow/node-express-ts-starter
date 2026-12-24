@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { connectionFor } from '@/core/database'
+import type { Database } from '@/core/database'
 import type { Todo } from './todo.model'
 import type { NewTodo, TodoChanges, TodoFilter } from './todo.type'
-import type { DatabaseSync } from 'node:sqlite'
 
 type TodoRow = {
   id: string
@@ -20,7 +20,7 @@ const mapTodo = (row: TodoRow): Todo => ({
   createdAt: new Date(row.createdAt),
 })
 
-export const createTodoRepository = (db: DatabaseSync) => {
+export const createTodoRepository = (db: Database) => {
   // Runs on the open transaction, if the caller is inside one
   const prepare = (query: string) => connectionFor(db).prepare(query)
 

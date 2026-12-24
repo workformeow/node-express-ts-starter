@@ -4,13 +4,13 @@ The reference module: copy its shape for a new one. It depends on `project` (cal
 
 ## Model
 
-| Field       | Type     | Notes                                            |
-| ----------- | -------- | ------------------------------------------------ |
-| `id`        | UUID     |                                                  |
-| `projectId` | UUID     | FK → `projects.id`, deferred (checked at commit) |
-| `title`     | string   | trimmed, 1–200 chars                             |
-| `done`      | boolean  | default `false`                                  |
-| `createdAt` | datetime |                                                  |
+| Field       | Type     | Notes                |
+| ----------- | -------- | -------------------- |
+| `id`        | UUID     |                      |
+| `projectId` | UUID     | FK → `projects.id`   |
+| `title`     | string   | trimmed, 1–200 chars |
+| `done`      | boolean  | default `false`      |
+| `createdAt` | datetime |                      |
 
 Table `todos`, owned by this module. One project has many todos; a todo belongs to one project.
 
@@ -30,7 +30,7 @@ Table `todos`, owned by this module. One project has many todos; a todo belongs 
 | ------------------ | ------------------------------------------------------ |
 | `todoRouter`       | `routes.ts`                                            |
 | `createTodoModule` | wires the module on a given DB with its `project` deps |
-| `TODO_TABLE`       | DDL, for tests                                         |
+| `TODO_TABLE`       | the table definition (DDL here), for `src/tables.ts`   |
 | `Todo`             | model type                                             |
 
 `todo` has no callers among modules, so it exports no service.

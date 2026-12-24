@@ -1,4 +1,5 @@
 import { db } from '@/core/database'
+import type { Database } from '@/core/database'
 import type { EventBus } from '@/core/events'
 import { projectEvents, projectService } from '@/modules/project'
 import type { ProjectEvents } from '@/modules/project'
@@ -7,7 +8,6 @@ import { createTodoRepository } from './todo.repository'
 import { createTodoRouter } from './todo.routes'
 import { createTodoService } from './todo.service'
 import type { TodoServiceDeps } from './todo.service'
-import type { DatabaseSync } from 'node:sqlite'
 
 export interface TodoModuleDeps {
   projectService: TodoServiceDeps['projectService']
@@ -15,7 +15,7 @@ export interface TodoModuleDeps {
 }
 
 /** Wires the module on a DB with its project deps: the app instance below, or a test DB. */
-export const createTodoModule = (database: DatabaseSync, deps: TodoModuleDeps) => {
+export const createTodoModule = (database: Database, deps: TodoModuleDeps) => {
   const todoService = createTodoService({
     todoRepo: createTodoRepository(database),
     projectService: deps.projectService,

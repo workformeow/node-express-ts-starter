@@ -2,7 +2,7 @@
 
 A REST API starter shaped as a **modular monolith**: one app split into modules that own their tables and rules and talk only through public APIs, with pragmatic DDD inside each module. Validated env, structured logging, one error handler, and OpenAPI docs. The pattern is language-neutral ([`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)) and shared with the Python and Go starters.
 
-**Stack:** Node.js 26 (ESM) · Express 5 · TypeScript 6 · Zod · Winston · SQLite (`node:sqlite`, in memory) · Vitest · ESLint + Prettier · Scalar · Docker
+**Stack:** Node.js 26 (ESM) · Express 5 · TypeScript 6 · Zod · Winston · SQLite (`node:sqlite`, in memory, example only) · Vitest · ESLint + Prettier · Scalar · Docker
 
 > Working with an AI assistant? It should read [`AGENTS.md`](./AGENTS.md) first — the conventions and the recipe for adding a module.
 >
@@ -75,7 +75,7 @@ Loaded from `.env` if present (`process.loadEnvFile()`), never overriding variab
 
 A todo belongs to one project. Rules and endpoints per module: [`docs/modules/`](./docs/modules/).
 
-Every response is `{ "message": "...", "timestamp": "ISO-8601", "data": … }`. Data lives in an in-memory SQLite DB and resets on restart.
+Every response is `{ "message": "...", "timestamp": "ISO-8601", "data": … }`. Data lives in an in-memory SQLite DB and resets on restart: it is the example and the test DB, not a choice made for you. Raw SQL, Prisma, Drizzle, Sequelize, … all fit; [AGENTS §8](./AGENTS.md#8-swapping-the-database) lists the files a swap touches.
 
 **Docs:** `GET /docs` (Scalar UI, can send test requests) and `GET /docs/openapi.json`. The spec lives in `src/modules/docs/spec/` (`openapi.yaml` + `paths/` + `components/`); import the JSON into Postman to get a collection.
 
@@ -125,7 +125,8 @@ src/
   app.ts        createApp(): middleware + routes + error handler
   main.ts       entry point: startServer
   routes.ts     mounts every module router
-  tables.ts     creates every module's tables, referenced first
+  tables.ts     creates every module's tables, referenced first (app and test DBs)
+  test-setup.ts Vitest setup: gives test DBs the app's tables
 ```
 
 ## Contributing

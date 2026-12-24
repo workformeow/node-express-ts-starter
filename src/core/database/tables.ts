@@ -1,6 +1,6 @@
-import type { DatabaseSync } from 'node:sqlite'
+import type { Database } from './open'
 
 /** (db, A, B) → runs A then B; pass a referenced table before the one that references it. */
-export const createTables = (db: DatabaseSync, ...tables: string[]) => {
+export const createTables = (db: Database, ...tables: string[]) => {
   for (const ddl of tables) db.exec(ddl)
 }

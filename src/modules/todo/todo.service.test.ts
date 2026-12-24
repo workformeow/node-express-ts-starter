@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BusinessRuleError, ConflictError, NotFoundError } from '@/core/error'
 import { createTestDb } from '@/core/testing'
-import { createProjectModule, PROJECT_TABLE } from '@/modules/project'
-import { TODO_TABLE } from './todo.model'
+import { createProjectModule } from '@/modules/project'
 import { createTodoRepository } from './todo.repository'
 import { createTodoService } from './todo.service'
 
@@ -10,7 +9,7 @@ const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 // todo wired on a fresh DB with the real project module (no mocks)
 const setup = async () => {
-  const db = createTestDb(PROJECT_TABLE, TODO_TABLE)
+  const db = createTestDb()
   const { projectService } = createProjectModule(db)
   const home = await projectService.create({ name: 'Home' })
   const service = createTodoService({ todoRepo: createTodoRepository(db), projectService })
