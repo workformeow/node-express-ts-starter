@@ -26,7 +26,7 @@ const handleFatalError = (error: unknown) => {
 type CleanupFn = () => Promise<void>
 const cleanups: CleanupFn[] = []
 
-/** Register a resource to close on shutdown (DB pool, queue, cache…). */
+/** Register a resource to close on shutdown (DB pool, queue…); runs after open requests finish. */
 export const onShutdown = (fn: CleanupFn) => {
   cleanups.push(fn)
 }
@@ -47,7 +47,8 @@ const shutdown = async (exitCode = 0) => {
       serverInstance ? serverInstance.close(() => resolve()) : resolve()
     )
 
-  const results = await Promise.allSettled([closeServer(), ...cleanups.map(async (fn) => fn())])
+  await closeServer() // open requests still need the DB, so cleanups wait for them
+  const results = await Promise.allSettled(cleanups.map(async (fn) => fn()))
   for (const result of results) {
     if (result.status === 'rejected') logger.error(result.reason)
   }

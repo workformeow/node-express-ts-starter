@@ -26,6 +26,47 @@ describe('createApp', () => {
     expect(body.message).toBe(ERRORS.INVALID_JSON_BODY)
   })
 
+  it('turns a body over the size limit into a 413', async () => {
+    const res = await request(app)
+      .post('/todos')
+      .send({ title: 'x'.repeat(200_000) })
+    const body = res.body as AppResponse<undefined>
+
+    expect(res.status).toBe(HttpStatus.PAYLOAD_TOO_LARGE)
+    expect(body.message).toBe(ERRORS.PAYLOAD_TOO_LARGE)
+  })
+
+  it('turns an unsupported body charset into a 415', async () => {
+    const res = await request(app)
+      .post('/todos')
+      .set('Content-Type', 'application/json; charset=latin1')
+      .send('{}')
+    const body = res.body as AppResponse<undefined>
+
+    expect(res.status).toBe(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+    expect(body.message).toBe(ERRORS.UNSUPPORTED_BODY_ENCODING)
+  })
+
+  it('turns an unsupported body encoding into a 415', async () => {
+    const res = await request(app)
+      .post('/todos')
+      .set('Content-Type', 'application/json')
+      .set('Content-Encoding', 'unknown')
+      .send('{}')
+    const body = res.body as AppResponse<undefined>
+
+    expect(res.status).toBe(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+    expect(body.message).toBe(ERRORS.UNSUPPORTED_BODY_ENCODING)
+  })
+
+  it('turns a badly encoded URL into a 400', async () => {
+    const res = await request(app).get('/todos/%E0%A4%A')
+    const body = res.body as AppResponse<undefined>
+
+    expect(res.status).toBe(HttpStatus.BAD_REQUEST)
+    expect(body.message).toBe(ERRORS.INVALID_URL)
+  })
+
   it('returns a JSON 404 for an unknown path', async () => {
     const notFound = await request(app).get('/unknown')
     const body = notFound.body as AppResponse<undefined>
