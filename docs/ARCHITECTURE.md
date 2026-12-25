@@ -46,7 +46,7 @@ This is the lesson of an earlier project where "modules never import each other"
 
 ### Inside core
 
-Parts of `core` may import each other, one way (`database → server → logger → config`); lint fails on a cycle. When a lower part needs a higher one, the higher part **registers itself** instead of being imported: `database` passes its cleanup to `onShutdown`, so `server` never imports `database`. A logger that must write to the DB would get its writer the same way.
+Parts of `core` may import each other, one way (`database → server → logger → config`); lint fails on a cycle. When a lower part needs a higher one, the higher part **registers itself** instead of being imported: `database` passes its cleanup to `onShutdown`, so `server` never imports `database`. On shutdown the server first lets open requests finish, then runs the cleanups. A logger that must write to the DB would get its writer the same way.
 
 ## 3. Inside a module
 

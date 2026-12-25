@@ -131,7 +131,7 @@ Need another? Add a subclass in `app-error.ts` (no `http-errors`: domain errors 
 
 `errorHandler` (`core/http/error-handler.ts`, last in `app.ts`) is the single place that:
 
-1. **Normalizes** to `AppError`: passes `AppError` through, malformed JSON → 400, anything else → 500 with a generic message (raw driver messages never reach clients).
+1. **Normalizes** to `AppError`: passes `AppError` through, maps the client mistakes Express itself reports (malformed JSON or URL encoding → 400, body too large → 413, unsupported body encoding → 415), anything else → 500 with a generic message (raw driver messages never reach clients).
 2. **Logs** `warn` (< 500) or `error` (≥ 500) with the original message, `metadata`, `status`, `method`, `url`, `stack`.
 3. **Responds**; development adds `{ name, metadata, stack }` as `data`.
 
@@ -145,7 +145,7 @@ Start with a draft of `docs/modules/<module>.md` (model, numbered rules, public 
 
 1. table in `core/database/tables.ts` (after the tables it references) + `model` (type) → 2. `type` → 3. `domain` → 4. `repository` → 5. `service` (+ `events` if it publishes) → 6. `schema` → 7. `controller` + `routes` → 8. `index.ts` (wire, subscribe, export the public API) → 9. mount its router in `src/routes.ts`.
 
-Then: messages in `SUCCESS`/`ERRORS` or `<module>.const.ts`; connections register cleanup with `onShutdown` where they're created. After the owner has tested by hand (Postman or `/docs`) and said OK, add tests (§6), bring the module doc and the graph in ARCHITECTURE §6 up to date, and add the OpenAPI path under `src/modules/docs/spec/paths/<module>/`, referenced from `openapi.yaml` (`npm run build` copies `spec/` into `dist/`).
+Then: messages in `SUCCESS`/`ERRORS` or `<module>.const.ts`; connections register cleanup with `onShutdown` where they're created (it runs after open requests finish). After the owner has tested by hand (Postman or `/docs`) and said OK, add tests (§6), bring the module doc and the graph in ARCHITECTURE §6 up to date, and add the OpenAPI path under `src/modules/docs/spec/paths/<module>/`, referenced from `openapi.yaml` (`npm run build` copies `spec/` into `dist/`).
 
 ## 6. Testing (Vitest)
 
@@ -162,7 +162,7 @@ The layers and what each proves: ARCHITECTURE §8. Node specifics:
 - **Services:** wire on a fresh DB (`createTodoService({ todoRepo: createTodoRepository(db), projectService })`; a publisher also gets `events: createEventBus<ProjectEvents>()` and `transaction: (work) => withTransaction(db, work)`, or wire the whole module with `create<Module>Module(db)`). Every function the module's `index.ts` exports needs a test: other modules depend on it. See `todo.service.test.ts`.
 - **Events:** test the publisher (the event is published with the right payload) and the subscriber (its reaction) separately; the e2e covers them together.
 - **HTTP:** build an isolated app per test (`express()` + `express.json()` + router on a fresh repo + `errorHandler`). See `buildApp` in `todo.controller.test.ts`.
-- **E2E:** `<module>.e2e.test.ts` runs one main journey (create → … → delete) through the real `createApp()`, so it catches what isolated tests can't: a router not mounted, wrong wiring, a missing subscription, middleware order. `app.test.ts` covers app-level wiring only (`/health`, malformed JSON → 400). Keep e2e to the happy path; edge cases belong in controller tests. It uses the app's own connection, so it must not assume an empty DB: create its own data, use the ids the API returns, and never assert whole-table counts. Then it runs unchanged on any engine; only the test env changes.
+- **E2E:** `<module>.e2e.test.ts` runs one main journey (create → … → delete) through the real `createApp()`, so it catches what isolated tests can't: a router not mounted, wrong wiring, a missing subscription, middleware order. `app.test.ts` covers app-level wiring only (`/health`, unknown routes, the client mistakes Express reports). Keep e2e to the happy path; edge cases belong in controller tests. It uses the app's own connection, so it must not assume an empty DB: create its own data, use the ids the API returns, and never assert whole-table counts. Then it runs unchanged on any engine; only the test env changes.
 - Assert against constants (`SUCCESS.OK`), not copied strings. Cast `res.body` once to `AppResponse<T>`. Avoid `expect.any(...)` (trips `no-unsafe-assignment`).
 - Mocks: keep `vi.fn()` in typed local variables; type `next` as `vi.fn<(err?: unknown) => void>()`, not `NextFunction`. For values computed from `env` at import time, use `vi.resetModules()` + `vi.doMock('@/core/config', …)` + dynamic `import()`.
 - **Required env vars** (no `.default()`, e.g. secrets): add a fake, low-entropy value to `requiredTestEnv` in `core/testing/env.ts`, the only place. `vitest.config.ts` loads it into `process.env` (importing it by file path: the `@/core/testing` barrel loads Vitest, which a config can't), so any test importing `env` doesn't `exit(1)`; `env.test.ts` spreads it into every schema case, and `names every missing required variable` fails if it and the schema disagree. `env.ts` skips `.env` under `NODE_ENV=test`, so `requiredTestEnv` plus schema defaults are the whole test environment: a value a test needs goes there (or `vi.doMock`), never in your `.env`.
