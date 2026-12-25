@@ -31,15 +31,15 @@ npm run dev            # http://localhost:3000  ·  docs at /docs
 
 Loaded from `.env` if present (`process.loadEnvFile()`), never overriding variables already set, then validated with Zod (`src/core/config/env.ts`). A missing or invalid value stops the app with a readable error.
 
-| Variable              | Default                 | Notes                                                     |
-| --------------------- | ----------------------- | --------------------------------------------------------- |
-| `NODE_ENV`            | — (required)            | `development`, `production`, or `test` (silences logs)    |
-| `PORT`                | `3000`                  |                                                           |
-| `BASE_URL`            | `http://localhost:3000` | Shown in the startup log                                  |
-| `CORS_ORIGINS`        | (empty)                 | Production only (development allows all). Comma-separated |
-| `LOG_LEVEL`           | `info`                  | `.env.example` sets `http` to show request lines locally  |
-| `LOG_FILE`            | `false`                 | `true` also writes daily JSON files to `logs/`            |
-| `SHUTDOWN_TIMEOUT_MS` | `10000`                 | Max time for graceful shutdown                            |
+| Variable              | Default                 | Notes                                                                                                                   |
+| --------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`            | — (required)            | `development`, `production`, or `test` (silences logs)                                                                  |
+| `PORT`                | `3000`                  |                                                                                                                         |
+| `BASE_URL`            | `http://localhost:3000` | Shown in the startup log                                                                                                |
+| `CORS_ORIGINS`        | (empty)                 | Production only (development allows all). Comma-separated                                                               |
+| `LOG_LEVEL`           | `info`                  | `.env.example` sets `http` to show request lines locally                                                                |
+| `LOG_FILE`            | `false`                 | `true` also writes daily JSON files to `logs/`                                                                          |
+| `SHUTDOWN_TIMEOUT_MS` | `10000`                 | Max time for graceful shutdown; keep it below the platform's kill timeout (`stop_grace_period` in `docker-compose.yml`) |
 
 ## Scripts
 
