@@ -13,7 +13,7 @@ const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 // The todo router on a fresh DB, wired exactly as index.ts wires the app
 const buildApp = async () => {
-  const db = createTestDb()
+  const db = await createTestDb()
   const project = createProjectModule(db)
   const { todoRouter } = createTodoModule(db, project)
   const home = await project.projectService.create({ name: 'Home' })

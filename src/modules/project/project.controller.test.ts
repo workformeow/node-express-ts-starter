@@ -11,8 +11,8 @@ import type { Project } from './project.model'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
-const buildApp = () => {
-  const { projectRouter } = createProjectModule(createTestDb())
+const buildApp = async () => {
+  const { projectRouter } = createProjectModule(await createTestDb())
 
   const app = express()
   app.use(express.json())
@@ -28,7 +28,7 @@ const createProject = async (app: express.Express, name = 'Home') => {
 
 describe('POST /projects', () => {
   it('returns 201 with the created project and a trimmed name', async () => {
-    const app = buildApp()
+    const app = await buildApp()
 
     const res = await request(app).post('/projects').send({ name: '  Home ' })
     const body = res.body as AppResponse<Project>
@@ -38,7 +38,7 @@ describe('POST /projects', () => {
   })
 
   it('P1: returns 422 when the name is blank', async () => {
-    const app = buildApp()
+    const app = await buildApp()
 
     const res = await request(app).post('/projects').send({ name: ' ' })
     const body = res.body as AppResponse<undefined>
@@ -48,7 +48,7 @@ describe('POST /projects', () => {
   })
 
   it('P2: returns 409 when the name exists in another case', async () => {
-    const app = buildApp()
+    const app = await buildApp()
     await createProject(app, 'Home')
 
     const res = await request(app).post('/projects').send({ name: 'home' })
@@ -59,7 +59,7 @@ describe('POST /projects', () => {
 
 describe('GET /projects and /projects/:id', () => {
   it('returns 200 with every project, then one by id', async () => {
-    const app = buildApp()
+    const app = await buildApp()
     const project = await createProject(app)
 
     const all = await request(app).get('/projects')
@@ -70,7 +70,7 @@ describe('GET /projects and /projects/:id', () => {
   })
 
   it('returns 404 for an unknown id and 422 for a non-UUID', async () => {
-    const app = buildApp()
+    const app = await buildApp()
 
     const missing = await request(app).get(`/projects/${MISSING_ID}`)
     const invalid = await request(app).get('/projects/not-a-uuid')
@@ -82,7 +82,7 @@ describe('GET /projects and /projects/:id', () => {
 
 describe('PATCH /projects/:id', () => {
   it('returns 200 with the new name', async () => {
-    const app = buildApp()
+    const app = await buildApp()
     const project = await createProject(app)
 
     const res = await request(app).patch(`/projects/${project.id}`).send({ name: 'House' })
@@ -92,7 +92,7 @@ describe('PATCH /projects/:id', () => {
   })
 
   it('P3: returns 422 with the archived message for an archived project', async () => {
-    const app = buildApp()
+    const app = await buildApp()
     const project = await createProject(app)
     await request(app).patch(`/projects/${project.id}/archive`)
 
@@ -106,7 +106,7 @@ describe('PATCH /projects/:id', () => {
 
 describe('PATCH /projects/:id/archive', () => {
   it('P4: returns 200 with archived true', async () => {
-    const app = buildApp()
+    const app = await buildApp()
     const project = await createProject(app)
 
     const res = await request(app).patch(`/projects/${project.id}/archive`)
@@ -118,7 +118,7 @@ describe('PATCH /projects/:id/archive', () => {
 
 describe('DELETE /projects/:id', () => {
   it('returns 200 and the project is gone afterwards', async () => {
-    const app = buildApp()
+    const app = await buildApp()
     const project = await createProject(app)
 
     const res = await request(app).delete(`/projects/${project.id}`)
@@ -129,7 +129,7 @@ describe('DELETE /projects/:id', () => {
   })
 
   it('returns 404 when the project does not exist', async () => {
-    const app = buildApp()
+    const app = await buildApp()
 
     const res = await request(app).delete(`/projects/${MISSING_ID}`)
 
