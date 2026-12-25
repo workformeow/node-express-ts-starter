@@ -4,9 +4,18 @@ A REST API starter shaped as a **modular monolith**: one app split into modules 
 
 **Stack:** Node.js 26 (ESM) · Express 5 · TypeScript 6 · Zod · Winston · SQLite (`node:sqlite`, in memory, example only) · Vitest · ESLint + Prettier · Scalar · Docker
 
-> Working with an AI assistant? It should read [`AGENTS.md`](./AGENTS.md) first — the conventions and the recipe for adding a module.
->
-> How the starter got here, step by step: [`docs/ROADMAP.md`](./docs/ROADMAP.md).
+## Documentation
+
+New here? Run the app with [Getting Started](#getting-started), then read the first three in order. Open the rest when you need them.
+
+| #   | Doc                                                                | What it tells you                                                                  | Read it                                                                             |
+| --- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 1   | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)                   | The design: modules, layers, DDD, data ownership, events, test layers              | To understand how the project is built                                              |
+| 2   | [`docs/modules/`](./docs/modules/)                                 | Each module's model, numbered rules (`P1`, `T3`, …), public API and endpoints      | Next to the code; start with [`todo`](./docs/modules/todo.md), the reference module |
+| 3   | [`AGENTS.md`](./AGENTS.md)                                         | Node/TypeScript rules, the recipe for a new module, testing, swapping the database | Before writing code (AI assistants: always)                                         |
+|     | [`CONTRIBUTING.md`](./CONTRIBUTING.md)                             | How a change goes from idea to merge: workflow, branch names, commits              | Before starting a change                                                            |
+|     | [`docs/adr/0001`](./docs/adr/0001-modular-monolith.md)             | Why a modular monolith with pragmatic DDD, and what was rejected                   | When you ask "why not …?"                                                           |
+|     | [`docs/UPDATING-DEPENDENCIES.md`](./docs/UPDATING-DEPENDENCIES.md) | Steps to update npm packages safely                                                | When updating packages                                                              |
 
 ## Getting Started
 
