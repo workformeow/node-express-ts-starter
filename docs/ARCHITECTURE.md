@@ -36,11 +36,17 @@ shared    pure building blocks: consts, types, utils
 
 ### The core test
 
-> **Does this code mention a rule, a table or a word of one module? Then it is not `core`.**
+> **Does this code hold a rule of one module, or read or write its data? Then it is not `core`.**
 
 `core` may hold a _mechanism_ that modules plug into (an event bus, a registry, a migration runner), never a _rule_. A rule that two modules need belongs to the module whose language it speaks, exported through its public API. If no module fits, it is a new module, not `core`.
 
-This is the lesson of an earlier project where "modules never import each other" pushed every shared rule (wallet access, category merge, tag links) into `core/database`, until `core` knew every module and no folder could be read on its own.
+This is the lesson of an earlier project where "modules never import each other" pushed every shared rule (wallet access, category merge, tag links) into `core/database`, until `core` held every module's rules and no folder could be read on its own.
+
+`core/database` does know the **structure** of every table (columns, indexes, foreign keys): the app has one database, created in one order. That is not a rule. It still never imports a module or queries a module's table ([ADR 0002](./adr/0002-tables-in-core-database.md)).
+
+### Inside core
+
+Parts of `core` may import each other, one way (`database → server → logger → config`); lint fails on a cycle. When a lower part needs a higher one, the higher part **registers itself** instead of being imported: `database` passes its cleanup to `onShutdown`, so `server` never imports `database`. A logger that must write to the DB would get its writer the same way.
 
 ## 3. Inside a module
 
@@ -48,7 +54,7 @@ Same file roles in every language. Names below are the Node ones; see §9 for Py
 
 | File             | Role                                                                                                             | Depends on                                                 |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `<m>.model`      | the table definition (DDL, ORM table or model) and the model type: the module's stored shape                     | the DB tool's schema API; lower modules' tables            |
+| `<m>.model`      | the model type: the module's stored shape (plus its table object, if the ORM defines tables in code)             | the ORM's table API, if any                                |
 | `<m>.type`       | shapes derived from the model (`NewTodo`, `TodoChanges`)                                                         | model                                                      |
 | `<m>.domain`     | **pure** rules: decide, compute, throw domain errors. No I/O.                                                    | model, type, const (messages), core/error, shared          |
 | `<m>.service`    | use cases: load → domain → save → publish; owns the transaction when a write spans modules                       | domain, repository, other modules' public API, core/events |
@@ -84,18 +90,18 @@ The public API is a contract. It exports:
 - the **service** (or chosen functions of it) other modules may call,
 - **types** callers need (model, input shapes, event payloads),
 - the module's **bus**, if it publishes events,
-- a **factory** that wires the whole module onto a given DB (`createProjectModule(db)`), so another module's tests can run it for real on a test DB, and its table definition, so the app can create it. The app instance is that factory called on the app DB.
+- a **factory** that wires the whole module onto a given DB (`createProjectModule(db)`), so another module's tests can run it for real on a test DB. The app instance is that factory called on the app DB.
 
 It never exports the repository, the controller, or internal helpers. Another module needs data → it calls the owner's service, which keeps the owner's rules (soft delete, access, archive) in one place.
 
 ## 5. Data ownership
 
-- The **DB tool is the project's choice**: raw SQL, any ORM or query builder. The pattern fixes who owns and writes a table and who opens a transaction, never the tool. The starter ships an in-memory DB as an example and for tests; swapping it touches `core/database`, the test DB, the app's table list, and each module's `model` and `repository` (Node: AGENTS §8).
-- Every table has **exactly one owner** module; its definition lives in that module's `model` file.
+- The **DB tool is the project's choice**: raw SQL, any ORM or query builder. The pattern fixes who owns and writes a table and who opens a transaction, never the tool. The starter ships an in-memory DB as an example and for tests; swapping it touches `core/database`, the test DB, and each module's `model` and `repository` (Node: AGENTS §8).
+- Every table has **exactly one owner** module: its model type, rules and queries live there. Its structure is listed in `core/database`.
 - **Only the owner writes** its tables.
 - **Reads** go through the owner's public API. A repository may `JOIN` another module's table only for a read the API can't serve efficiently (a report, a list page); say so in a comment. Never apply the other module's rules by hand in that join: if you need them, call its API.
 - Foreign keys across modules are fine (the DB enforces integrity), but the referenced module must be **below** the referencing one in the dependency graph (§6). They are plain foreign keys, so they work on every engine: the use case deletes **children before the parent**. The owner of the parent publishes, subscribers delete their children, then the owner deletes the parent, all in one transaction (§6); a forgotten subscriber makes that delete fail on the FK instead of leaving orphans.
-- `core/database` holds only the connection, the transaction runner and a generic table runner (`createTables(db, ...tables)`, later migrations). It knows no table: each module exports its table definition, and the app layer, which already knows every module to mount its router, lists them in one place, referenced tables before referencing ones (the order of the module graph, §6). Test DBs get the same list, so a test sees the app's schema.
+- `core/database` holds the connection, the transaction runner and the structure of every table in one list (later: the migrations), a referenced table before the one referencing it (the order of the module graph, §6). The app DB and every test DB are created from that list, so a test sees the app's schema.
 
 ## 6. Between modules
 
@@ -171,6 +177,7 @@ Lint guards the module boundaries, the core of the pattern. Inside a module it c
 | No cycles between modules (§6)                                     | lint (`no-cycle`)                  |
 | Business layers know no HTTP; only repository talks to the DB (§3) | lint (per-file restricted imports) |
 | Calls go one way inside a module (§3)                              | review                             |
+| No cycles inside `core` (§2)                                       | lint (`no-cycle`)                  |
 | Repositories query on the open transaction (§6)                    | review                             |
 | Domain is pure (§3)                                                | lint (no HTTP, no DB) + review     |
 | `core` holds no rules (§2)                                         | review, using the core test        |

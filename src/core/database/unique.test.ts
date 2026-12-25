@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { createTestDb } from '@/core/testing'
-import { createTables } from './tables'
 import { isUniqueViolation } from './unique'
 
 const ITEMS = 'CREATE TABLE items (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE)'
@@ -8,7 +7,7 @@ const ITEMS = 'CREATE TABLE items (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQU
 // A DB holding ('i1', 'Milk'); returns what inserting (id, name) throws
 const insertError = (id: string, name: string | null): unknown => {
   const db = createTestDb()
-  createTables(db, ITEMS)
+  db.exec(ITEMS)
   const insert = db.prepare('INSERT INTO items (id, name) VALUES (?, ?)')
   insert.run('i1', 'Milk')
   try {

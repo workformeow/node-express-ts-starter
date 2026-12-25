@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { createTestDb } from '@/core/testing'
-import { createTables } from './tables'
 import { connectionFor, withTransaction } from './transaction'
 import type { Database } from './open'
 
@@ -10,7 +9,7 @@ const CHILDREN = 'CREATE TABLE children (id TEXT PRIMARY KEY, parentId TEXT NOT 
 // The app's tables plus these test-only ones
 const testDbWith = (...tables: string[]) => {
   const db = createTestDb()
-  createTables(db, ...tables)
+  db.exec(tables.join(';'))
   return db
 }
 

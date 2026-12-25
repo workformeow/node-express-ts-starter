@@ -38,12 +38,13 @@ const NO_MODULE_INTERNALS = {
 // ── Direction rules (AGENTS.md §2): app → modules → core → shared ─────────────
 
 const NO_APP = {
-  group: ['@/app', '@/routes', '@/tables', '@/main'],
+  group: ['@/app', '@/routes', '@/main'],
   message: 'Only the app composes modules; nothing imports it back (e2e tests excepted).',
 }
 const NO_MODULES = {
   group: ['@/modules', '@/modules/*'],
-  message: 'core and shared know no module. A module rule belongs in its module (ARCHITECTURE §2).',
+  message:
+    'core and shared import no module. A module rule belongs in its module (ARCHITECTURE §2).',
 }
 const NO_CORE = {
   group: ['@/core', '@/core/*'],
@@ -112,7 +113,7 @@ const restrictModuleImports = (files, ...bans) => restrictImports(files, NO_APP,
 
 const BUSINESS = [NO_HTTP_STATUS] // no layer below the controller picks a status
 
-const TESTS = ['**/*.test.ts', 'src/test-setup.ts']
+const TESTS = ['**/*.test.ts']
 
 export default defineConfig(
   { ignores: ['node_modules/**', 'dist/**', 'coverage/**', 'eslint.config.mjs'] },

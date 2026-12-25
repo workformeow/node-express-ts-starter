@@ -32,5 +32,4 @@ export const createTodoModule = (database: Database, deps: TodoModuleDeps) => {
 
 export const { todoRouter } = createTodoModule(db, { projectService, projectEvents })
 
-export { TODO_TABLE } from './todo.model'
 export type { Todo } from './todo.model'

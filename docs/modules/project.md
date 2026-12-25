@@ -11,7 +11,7 @@ A named list that groups todos. It sits **below** `todo` in the module graph: it
 | `archived`  | boolean  | default `false`      |
 | `createdAt` | datetime |                      |
 
-Table `projects`, owned by this module.
+Table `projects`, owned by this module; its structure is in `core/database/tables.ts`.
 
 ## Rules
 
@@ -31,7 +31,6 @@ Table `projects`, owned by this module.
 | `projectService`                             | `getOpenById(id)` (404, or 422 by P3), used by `todo`                            |
 | `projectEvents`                              | the module's bus: `todo` subscribes to `project.deleted`                         |
 | `createProjectModule`                        | wires the module on a given DB: the app instance above, and other modules' tests |
-| `PROJECT_TABLE`                              | the table definition (DDL here), for `src/tables.ts`                             |
 | `Project`, `ProjectService`, `ProjectEvents` | types                                                                            |
 
 ## Endpoints

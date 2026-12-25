@@ -12,7 +12,7 @@ The reference module: copy its shape for a new one. It depends on `project` (cal
 | `done`      | boolean  | default `false`      |
 | `createdAt` | datetime |                      |
 
-Table `todos`, owned by this module. One project has many todos; a todo belongs to one project.
+Table `todos`, owned by this module; its structure is in `core/database/tables.ts`. One project has many todos; a todo belongs to one project.
 
 ## Rules
 
@@ -30,7 +30,6 @@ Table `todos`, owned by this module. One project has many todos; a todo belongs 
 | ------------------ | ------------------------------------------------------ |
 | `todoRouter`       | `routes.ts`                                            |
 | `createTodoModule` | wires the module on a given DB with its `project` deps |
-| `TODO_TABLE`       | the table definition (DDL here), for `src/tables.ts`   |
 | `Todo`             | model type                                             |
 
 `todo` has no callers among modules, so it exports no service.
