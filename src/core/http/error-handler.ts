@@ -7,13 +7,25 @@ import { AppEnv } from '@/shared/types'
 import { createResponse } from '@/shared/utils'
 import type { NextFunction, Request, Response } from 'express'
 
-const isJsonBodyError = (error: Error): boolean =>
-  error instanceof SyntaxError && 'type' in error && error.type === 'entity.parse.failed'
+// `error.type` set by express.json() → the client's mistake it stands for
+const BODY_ERRORS = new Map<unknown, [message: string, status: HttpStatus]>([
+  ['entity.parse.failed', [ERRORS.INVALID_JSON_BODY, HttpStatus.BAD_REQUEST]],
+  ['entity.too.large', [ERRORS.PAYLOAD_TOO_LARGE, HttpStatus.PAYLOAD_TOO_LARGE]],
+  ['encoding.unsupported', [ERRORS.UNSUPPORTED_BODY_ENCODING, HttpStatus.UNSUPPORTED_MEDIA_TYPE]],
+  ['charset.unsupported', [ERRORS.UNSUPPORTED_BODY_ENCODING, HttpStatus.UNSUPPORTED_MEDIA_TYPE]],
+])
 
-/** Anything that isn't an `AppError` is a 500 with a generic message: its own never leaves. */
+// '/todos/%E0%A4%A' → true; a URIError from our own code has no status → false
+const isBadUrlError = (error: Error): boolean =>
+  error instanceof URIError && 'status' in error && error.status === HttpStatus.BAD_REQUEST
+
+/** Known client mistakes → 4xx; anything else is a generic 500: its own message never leaves. */
 const toAppError = (error: Error): AppError => {
   if (error instanceof AppError) return error
-  if (isJsonBodyError(error)) return new AppError(ERRORS.INVALID_JSON_BODY, HttpStatus.BAD_REQUEST)
+  if (isBadUrlError(error)) return new AppError(ERRORS.INVALID_URL, HttpStatus.BAD_REQUEST)
+
+  const bodyError = 'type' in error ? BODY_ERRORS.get(error.type) : undefined
+  if (bodyError) return new AppError(...bodyError)
 
   return new AppError(ERRORS.INTERNAL_SERVER_ERROR, HttpStatus.INTERNAL_SERVER_ERROR)
 }
