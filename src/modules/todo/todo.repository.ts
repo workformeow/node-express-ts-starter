@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { connectionFor } from '@/core/database'
+import { connectionFor, isUniqueViolation } from '@/core/database'
 import type { Database } from '@/core/database'
+import { ConflictError } from '@/core/error'
+import { TODO_MESSAGE } from './todo.const'
 import type { Todo } from './todo.model'
 import type { NewTodo, TodoChanges, TodoFilter } from './todo.type'
 
@@ -19,6 +21,10 @@ const mapTodo = (row: TodoRow): Todo => ({
   done: row.done === 1,
   createdAt: new Date(row.createdAt),
 })
+
+// T2: two requests can both pass the service's check; the unique index stops the second
+const asTitleConflict = (error: unknown, title?: string) =>
+  isUniqueViolation(error) ? new ConflictError(TODO_MESSAGE.TITLE_TAKEN, { title }) : error
 
 export const createTodoRepository = (db: Database) => {
   // Runs on the open transaction, if the caller is inside one
@@ -47,13 +53,13 @@ export const createTodoRepository = (db: Database) => {
   const create = async ({ projectId, title }: NewTodo): Promise<Todo> => {
     const query =
       'INSERT INTO todos (id, projectId, title, createdAt) VALUES (?, ?, ?, ?) RETURNING *'
-    const row = prepare(query).get(
-      randomUUID(),
-      projectId,
-      title,
-      new Date().toISOString()
-    ) as TodoRow
-    return mapTodo(row)
+    const createdAt = new Date().toISOString()
+    try {
+      const row = prepare(query).get(randomUUID(), projectId, title, createdAt) as TodoRow
+      return mapTodo(row)
+    } catch (error) {
+      throw asTitleConflict(error, title)
+    }
   }
 
   const update = async (id: string, changes: TodoChanges): Promise<Todo | null> => {
@@ -62,8 +68,12 @@ export const createTodoRepository = (db: Database) => {
     const query =
       'UPDATE todos SET title = COALESCE(?, title), done = COALESCE(?, done) WHERE id = ? RETURNING *'
 
-    const row = prepare(query).get(title, done, id) as TodoRow | undefined
-    return row ? mapTodo(row) : null
+    try {
+      const row = prepare(query).get(title, done, id) as TodoRow | undefined
+      return row ? mapTodo(row) : null
+    } catch (error) {
+      throw asTitleConflict(error, changes.title)
+    }
   }
 
   const remove = async (id: string): Promise<boolean> => {

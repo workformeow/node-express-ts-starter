@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { connectionFor } from '@/core/database'
+import { connectionFor, isUniqueViolation } from '@/core/database'
 import type { Database } from '@/core/database'
+import { ConflictError } from '@/core/error'
+import { PROJECT_MESSAGE } from './project.const'
 import type { Project } from './project.model'
 import type { NewProject, ProjectChanges } from './project.type'
 
@@ -17,6 +19,10 @@ const mapProject = (row: ProjectRow): Project => ({
   archived: row.archived === 1,
   createdAt: new Date(row.createdAt),
 })
+
+// P2: two requests can both pass the service's check; the unique index stops the second
+const asNameConflict = (error: unknown, name?: string) =>
+  isUniqueViolation(error) ? new ConflictError(PROJECT_MESSAGE.NAME_TAKEN, { name }) : error
 
 export const createProjectRepository = (db: Database) => {
   // Runs on the open transaction, if the caller is inside one
@@ -41,8 +47,12 @@ export const createProjectRepository = (db: Database) => {
 
   const create = async ({ name }: NewProject): Promise<Project> => {
     const query = 'INSERT INTO projects (id, name, createdAt) VALUES (?, ?, ?) RETURNING *'
-    const row = prepare(query).get(randomUUID(), name, new Date().toISOString()) as ProjectRow
-    return mapProject(row)
+    try {
+      const row = prepare(query).get(randomUUID(), name, new Date().toISOString()) as ProjectRow
+      return mapProject(row)
+    } catch (error) {
+      throw asNameConflict(error, name)
+    }
   }
 
   const update = async (id: string, changes: ProjectChanges): Promise<Project | null> => {
@@ -51,8 +61,12 @@ export const createProjectRepository = (db: Database) => {
     const query =
       'UPDATE projects SET name = COALESCE(?, name), archived = COALESCE(?, archived) WHERE id = ? RETURNING *'
 
-    const row = prepare(query).get(name, archived, id) as ProjectRow | undefined
-    return row ? mapProject(row) : null
+    try {
+      const row = prepare(query).get(name, archived, id) as ProjectRow | undefined
+      return row ? mapProject(row) : null
+    } catch (error) {
+      throw asNameConflict(error, changes.name)
+    }
   }
 
   const remove = async (id: string): Promise<boolean> => {
