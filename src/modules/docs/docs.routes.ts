@@ -19,13 +19,9 @@ const scalarConfig: Partial<ApiReferenceConfiguration> = {
   telemetry: false,
 }
 
-router.get('/openapi.json', async (_req, res, next) => {
-  try {
-    const bundled = await SwaggerParser.bundle(specEntryPath)
-    res.json(bundled)
-  } catch (error) {
-    next(error)
-  }
+router.get('/openapi.json', async (_req, res) => {
+  const bundled = await SwaggerParser.bundle(specEntryPath)
+  res.json(bundled)
 })
 
 router.use('/', apiReference(scalarConfig))

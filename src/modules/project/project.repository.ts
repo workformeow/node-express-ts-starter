@@ -3,8 +3,7 @@ import { connectionFor, isUniqueViolation } from '@/core/database'
 import type { Database } from '@/core/database'
 import { ConflictError } from '@/core/error'
 import { PROJECT_MESSAGE } from './project.const'
-import type { Project } from './project.model'
-import type { NewProject, ProjectChanges } from './project.type'
+import type { NewProject, Project, ProjectChanges } from './project.model'
 
 type ProjectRow = {
   id: string

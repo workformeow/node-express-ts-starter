@@ -52,18 +52,18 @@ Parts of `core` may import each other, one way (`database → server → logger 
 
 Same file roles in every language. Names below are the Node ones; see §9 for Python and Go.
 
-| File             | Role                                                                                                             | Depends on                                                 |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `<m>.model`      | the model type: the module's stored shape (plus its table object, if the ORM defines tables in code)             | the ORM's table API, if any                                |
-| `<m>.type`       | shapes derived from the model (`NewTodo`, `TodoChanges`)                                                         | model                                                      |
-| `<m>.domain`     | **pure** rules: decide, compute, throw domain errors. No I/O.                                                    | model, type, const (messages), core/error, shared          |
-| `<m>.service`    | use cases: load → domain → save → publish; owns the transaction when a write spans modules                       | domain, repository, other modules' public API, core/events |
-| `<m>.repository` | all queries of the module; maps rows ↔ models; returns `null`/`false` for "not found"; joins an open transaction | model, DB driver or ORM                                    |
-| `<m>.schema`     | request validation per route (`params`/`query`/`body`)                                                           | shared                                                     |
-| `<m>.controller` | HTTP handlers: request → service → response                                                                      | service, schema types                                      |
-| `<m>.routes`     | router: validation, then the handler                                                                             | controller, schema, core/http                              |
-| `<m>.events`     | names and payloads of the events this module publishes                                                           | model                                                      |
-| `index`          | **public API + composition root**: wires repo → service → controller → router, exports what others may use       | everything in the module                                   |
+| File             | Role                                                                                                                                                          | Depends on                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `<m>.model`      | the model type (the module's stored shape) and the shapes picked from it (`NewTodo`, `TodoChanges`); plus its table object, if the ORM defines tables in code | the ORM's table API, if any                                |
+| `<m>.type`       | optional: shapes that don't come from the model (`LoginData`)                                                                                                 | model                                                      |
+| `<m>.domain`     | **pure** rules: decide, compute, throw domain errors. No I/O.                                                                                                 | model, type, const (messages), core/error, shared          |
+| `<m>.service`    | use cases: load → domain → save → publish; owns the transaction when a write spans modules                                                                    | domain, repository, other modules' public API, core/events |
+| `<m>.repository` | all queries of the module; maps rows ↔ models; returns `null`/`false` for "not found"; joins an open transaction                                              | model, DB driver or ORM                                    |
+| `<m>.schema`     | request validation per route (`params`/`query`/`body`)                                                                                                        | shared                                                     |
+| `<m>.controller` | HTTP handlers: request → service → response                                                                                                                   | service, schema types                                      |
+| `<m>.routes`     | router: validation, then the handler                                                                                                                          | controller, schema, core/http                              |
+| `<m>.events`     | names and payloads of the events this module publishes: a contract with other modules, so it is not built from the model                                      | —                                                          |
+| `index`          | **public API + composition root**: wires repo → service → controller → router, exports what others may use                                                    | everything in the module                                   |
 
 ```
  routes ─► controller ─► service ─┬─► domain        (pure rules)

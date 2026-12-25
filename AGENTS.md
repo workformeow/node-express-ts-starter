@@ -42,16 +42,16 @@ Imports flow one way: `app → modules → core → shared`. Between modules: on
 
 What each file does is in [ARCHITECTURE §3](./docs/ARCHITECTURE.md#3-inside-a-module); file names here are `todo.<role>.ts`. Calls go one way, `routes → controller → service → domain / repository`. Lint holds only the line that matters most: the business layers know no HTTP and no DB. The rest of the direction is a convention kept in review, so lint stays loose enough for any DB tool:
 
-| File                                                | Must NOT import (lint)                   |
-| --------------------------------------------------- | ---------------------------------------- |
-| `todo.type.ts`, `todo.domain.ts`, `todo.service.ts` | Express, `@/core/http`, `HttpStatus`, DB |
-| `todo.repository.ts`                                | Express, `@/core/http`, `HttpStatus`     |
-| `todo.schema.ts`, `.controller`, `.routes`          | DB                                       |
-| `todo.model.ts`, `todo.events.ts`, `index.ts`       | —                                        |
+| File                                                        | Must NOT import (lint)                   |
+| ----------------------------------------------------------- | ---------------------------------------- |
+| `todo.domain.ts`, `todo.service.ts` (`todo.type.ts` if any) | Express, `@/core/http`, `HttpStatus`, DB |
+| `todo.model.ts`, `todo.repository.ts`                       | Express, `@/core/http`, `HttpStatus`     |
+| `todo.schema.ts`, `.controller`, `.routes`                  | DB                                       |
+| `todo.events.ts`, `index.ts`                                | —                                        |
 
 Every module file also may not import `@/app`, `@/routes`, `@/main`. One `restrictModuleImports(files, ...bans)` line per layer in `eslint.config.mjs` holds the column. Don't `eslint-disable` it; move the code. "DB" = the connection and driver (`NO_DB`); a service may still `import type { TransactionRunner }`. `NO_DB` lists only what the starter uses: add your driver/ORM there when a project adopts one. Lint checks imports only, never a driver's API, so it doesn't change when the DB does.
 
-- **Tables live in `core/database/tables.ts`, models in their module.** `tables.ts` holds every table's DDL in one list, a referenced table before the one referencing it; `createTables(db)` runs it for the app DB (`connection.ts`) and every test DB. It is structure only: no rule, no query, no import from a module ([ADR 0002](./docs/adr/0002-tables-in-core-database.md)). `<module>.model.ts` holds the model type, exported from the public API; other modules `import type` it. A new column changes both files. With migrations, they replace `tables.ts`.
+- **Tables live in `core/database/tables.ts`, models in their module.** `tables.ts` holds every table's DDL in one list, a referenced table before the one referencing it; `createTables(db)` runs it for the app DB (`connection.ts`) and every test DB. It is structure only: no rule, no query, no import from a module ([ADR 0002](./docs/adr/0002-tables-in-core-database.md)). `<module>.model.ts` holds the model type, exported from the public API (other modules `import type` it), and the shapes picked from it (`NewTodo`, `TodoChanges`, `TodoFilter`), which stay inside the module. A new column changes both files. With migrations, they replace `tables.ts`.
 - **Domain** holds the rules a product owner would recognise, as plain functions over models: `toggle(todo) → TodoChanges`, `assertOpen(project)` throws `BusinessRuleError`. No DB, no clock/random unless passed in. If a service has an `if` that encodes a rule, move it here: the service loads what the rule needs and passes it in (`todoDomain.assertTitleFree(title, await todoRepo.findByTitle(title))`). The service imports it as a namespace, `import * as todoDomain from './todo.domain'`, so `todoDomain.toggle` never clashes with the service's own `toggle`.
 - **Repository** is one file, no port/adapter split: it is the only module file that changes with the DB tool. `create<Module>Repository(db: Database)` takes the connection (the app's or a test's) and runs every query on `connectionFor(db)`, so inside a `transaction(...)` it uses the open transaction without being told; a query on `db` itself would silently run outside it. The example wraps that as `prepare(query)` = `connectionFor(db).prepare(query)`; with an ORM it is `connectionFor(db).select()…` or `connectionFor(db).todo.findMany(…)`. Its type is `ReturnType<typeof ...>`. It maps rows to models (SQLite `done` 0/1 → boolean, text → `Date`) and keeps the row type private. Bind values with `?`, never interpolate SQL.
 - **A unique index backs every uniqueness rule**, and the repository maps its violation to the domain's error: `catch (error) { throw asNameConflict(error, name) }`, built on `isUniqueViolation` (`@/core/database`). Any other DB error passes through. The message sits in `<module>.const.ts`, shared by domain and repository. See `project.repository.ts`.
@@ -103,7 +103,7 @@ Every module file also may not import `@/app`, `@/routes`, `@/main`. One `restri
 
 **HTTP status** — `HttpStatus` enum, never magic numbers, and never in the business layers (`type`, `domain`, `service`).
 
-**File names** — kebab-case + role suffix (table in §2). `<module>.type.ts` holds shapes that aren't models (e.g. a `LoginData` response). Middleware in `core/http/` has no `.middleware` suffix.
+**File names** — kebab-case + role suffix (table in §2). `<module>.type.ts` is optional: only for shapes that don't come from the model (e.g. a `LoginData` response); shapes picked from the model sit beside it in `<module>.model.ts`. Event payloads stay in `<module>.events.ts`: they are a contract with other modules, so a new column must not change them. Middleware in `core/http/` has no `.middleware` suffix.
 
 **Comments** — one short line, an example over prose (`// 'a,b' → ['a', 'b']`); cite the rule id when the code implements one (`// T3`).
 
@@ -143,7 +143,7 @@ It must keep 4 params (`error, req, res, _next`) — Express spots error middlew
 
 Start with a draft of `docs/modules/<module>.md` (model, numbered rules, public API, endpoints, its place in the graph of ARCHITECTURE §6) and wait for the owner's OK. Then copy `src/modules/todo/` and rename, working inside out:
 
-1. table in `core/database/tables.ts` (after the tables it references) + `model` (type) → 2. `type` → 3. `domain` → 4. `repository` → 5. `service` (+ `events` if it publishes) → 6. `schema` → 7. `controller` + `routes` → 8. `index.ts` (wire, subscribe, export the public API) → 9. mount its router in `src/routes.ts`.
+1. table in `core/database/tables.ts` (after the tables it references) + `model` (types) → 2. `domain` → 3. `repository` → 4. `service` (+ `events` if it publishes) → 5. `schema` → 6. `controller` + `routes` → 7. `index.ts` (wire, subscribe, export the public API) → 8. mount its router in `src/routes.ts`.
 
 Then: messages in `SUCCESS`/`ERRORS` or `<module>.const.ts`; connections register cleanup with `onShutdown` where they're created (it runs after open requests finish). After the owner has tested by hand (Postman or `/docs`) and said OK, add tests (§6), bring the module doc and the graph in ARCHITECTURE §6 up to date, and add the OpenAPI path under `src/modules/docs/spec/paths/<module>/`, referenced from `openapi.yaml` (`npm run build` copies `spec/` into `dist/`).
 

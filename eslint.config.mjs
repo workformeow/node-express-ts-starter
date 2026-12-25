@@ -27,8 +27,8 @@ const NO_HTTP = {
 // Add your DB driver/ORM here when a project adopts one (AGENTS §8).
 const NO_DB = {
   group: ['@/core/database', '@/core/database/*', 'node:sqlite'],
-  allowTypeImports: true, // services may name Transaction / TransactionRunner, never the connection
-  message: 'Only *.repository.ts talks to the DB; others may `import type` Transaction types.',
+  allowTypeImports: true, // services may name TransactionRunner, never the connection
+  message: 'Only *.repository.ts talks to the DB; others may `import type` TransactionRunner.',
 }
 const NO_MODULE_INTERNALS = {
   group: ['@/modules/*/*'],
@@ -206,7 +206,12 @@ export default defineConfig(
     NO_HTTP,
     NO_DB
   ),
-  restrictModuleImports(['src/modules/**/*.repository.ts'], ...BUSINESS, NO_EXPRESS, NO_HTTP),
+  restrictModuleImports(
+    ['src/modules/**/*.{model,repository}.ts'],
+    ...BUSINESS,
+    NO_EXPRESS,
+    NO_HTTP
+  ),
 
   // env.ts loads env and logs before the logger exists
   {

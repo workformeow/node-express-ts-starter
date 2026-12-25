@@ -86,7 +86,7 @@ Then update in smaller batches to find the culprit.
 
 - `ERESOLVE` on install means a peer dependency conflict. Check with `npm view <package> peerDependencies`.
 - Never use `--force` or `--legacy-peer-deps` — it hides the error until runtime.
-- **Every test file fails at `describe(` with `Cannot read properties of undefined (reading 'config')`** and a rerun passes: seen twice after the Vitest 5.1 / Vite 8.4 update, on the first run after code changes, never reproduced on demand. Rerun once; if it comes back, keep the whole log (`npm test > test.log 2>&1`) and compare the `vitest`/`vite` versions in `npm ls vitest vite` before changing code.
+- **Every test file fails at `describe(` with `Cannot read properties of undefined (reading 'config')`**: on Windows, the shell's folder has a lowercase drive letter (`d:\Src\…`; some editor terminals start that way), so Vitest is probably loaded twice, under two spellings of one path. Not a code problem: `cd D:\Src\…` with an uppercase letter and rerun. Reproduced every time with Vitest 5.1.
 
 ## Watch list
 

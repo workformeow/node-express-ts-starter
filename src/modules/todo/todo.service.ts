@@ -1,9 +1,8 @@
 import { NotFoundError } from '@/core/error'
 import type { ProjectService } from '@/modules/project'
 import * as todoDomain from './todo.domain'
-import type { Todo } from './todo.model'
+import type { NewTodo, Todo, TodoFilter } from './todo.model'
 import type { TodoRepository } from './todo.repository'
-import type { NewTodo, TodoFilter } from './todo.type'
 
 export interface TodoServiceDeps {
   todoRepo: TodoRepository
