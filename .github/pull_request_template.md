@@ -1,17 +1,17 @@
-## What and why
+## Summary
 
-<!-- One or two sentences. Link the issue if there is one. -->
+<!-- What changed and why, one bullet per area: a module (project, todo), core, docs. -->
 
-## Docs (match the code)
+-
 
-- [ ] ARCHITECTURE.md / ADR, if a rule of the pattern changed
-- [ ] AGENTS.md, if a convention or the recipe changed
-- [ ] `docs/modules/<module>.md`, if a rule (`P1`, `T3`, …) or endpoint changed; no `Draft` left
-- [ ] README.md, if the API, env, scripts or structure changed
-- [ ] none needed: `no-docs` label added, reason: <!-- … -->
+## Test plan
 
-## Checks
+- [ ] `npm run fix` and `npm run check` pass (<!-- number --> tests)
+- [ ] Docs match the code (module doc, OpenAPI, README, AGENTS, ARCHITECTURE), or the `no-docs` label with a reason
+- [ ] <!-- Checked by hand: the requests tried -->
+- [ ] <!-- Not checked: say what -->
 
-- [ ] `npm run fix` and `npm run check` pass
-- [ ] tests name the rule they cover (`it('T3: …')`)
-- [ ] OpenAPI updated for new or changed endpoints
+## Notes
+
+<!-- What a project cloned from the starter must re-apply, and what is left for later.
+     Delete this section if there's nothing. -->

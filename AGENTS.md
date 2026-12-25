@@ -175,7 +175,8 @@ The layers and what each proves: ARCHITECTURE §8. Node specifics:
 - **Feature** (an API client notices): draft spec → owner OK → code in rounds → the owner tests by hand and says OK → commit code → commit tests → commit docs + OpenAPI. **Upkeep** (nobody notices): agree on the plan → do it → commit. Steps and exceptions: [CONTRIBUTING.md](./CONTRIBUTING.md#workflow).
 - **Done** = the track's steps, the router mounted, and `npm run fix` and `npm run check` (lint + typecheck + test + build) pass. CI runs lint, typecheck, tests and build on every PR/push to `main`, and on PRs also checks the branch name and that `src/` changes come with docs.
 - **Branches:** `<type>/<NNN>-<slug>` from `main`, PR back to `main`, no `develop` ([CONTRIBUTING.md](./CONTRIBUTING.md)).
-- **Commits:** Conventional Commits, imperative English title ≤ 72 chars (`<type>(<scope>): <summary>`; types `feat` `fix` `refactor` `test` `chore` `docs`), bullet body explaining _why_. One logical change per commit. Never commit `.env` or secrets.
+- **Commits:** Conventional Commits, imperative English title ≤ 72 chars (`<type>(<scope>): <summary>`; types `feat` `fix` `refactor` `test` `chore` `docs`), no trailing period, bullet body saying _why_, not a list of files. One logical change per commit. Never commit `.env` or secrets.
+- **PRs:** title like a commit; description is Summary / Test plan (say what was _not_ checked) / Notes ([CONTRIBUTING.md](./CONTRIBUTING.md#pull-requests)).
 - **Git:** in a local session, branch before the first edit and commit when the track says so; never push, open a PR or merge. End with a PR title and description.
 
 ## 8. Swapping the database

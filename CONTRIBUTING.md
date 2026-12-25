@@ -61,4 +61,16 @@ A PR that changes `src/**` must also change at least one `*.md` file, in any of 
 
 ## Commits
 
-Conventional Commits, as in [AGENTS.md §7](./AGENTS.md#7-done-commits-git): `<type>(<scope>): <summary>`, imperative, ≤ 72 chars, a bullet body explaining _why_. One logical change per commit.
+Conventional Commits, as in [AGENTS.md §7](./AGENTS.md#7-done-commits-git): `<type>(<scope>): <summary>`.
+
+- The summary is English, imperative, ≤ 72 chars, no trailing period.
+- The body is bullets saying _why_, not a list of files.
+- One logical change per commit.
+
+## Pull requests
+
+- **Title:** like a commit, `<type>(<scope>): <summary>`.
+- **Description:** follows the [template](./.github/pull_request_template.md), sized to the change: a one-line fix gets a few lines.
+  - **Summary:** what changed and why, one bullet per area (`project`, `core`, `docs`, …).
+  - **Test plan:** the checks that passed, with the test count, and what was tried by hand. Say what was **not** checked.
+  - **Notes:** what a cloned project must re-apply, and what is left for later. Leave it out when there's nothing.
