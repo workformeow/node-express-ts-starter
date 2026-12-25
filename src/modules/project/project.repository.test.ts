@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { ConflictError } from '@/core/error'
 import { createTestDb } from '@/core/testing'
 import { createProjectRepository } from './project.repository'
 
@@ -40,6 +41,15 @@ describe('createProjectRepository', () => {
     const project = await repo.create({ name: 'Home' })
 
     await expect(repo.findByName('HOME')).resolves.toEqual(project)
+  })
+
+  it('P2: the unique index refuses a duplicate name on create and rename', async () => {
+    const repo = makeRepo()
+    await repo.create({ name: 'Home' })
+    const work = await repo.create({ name: 'Work' })
+
+    await expect(repo.create({ name: 'HOME' })).rejects.toBeInstanceOf(ConflictError)
+    await expect(repo.update(work.id, { name: 'home' })).rejects.toBeInstanceOf(ConflictError)
   })
 
   it('returns null when no project matches by id or name', async () => {

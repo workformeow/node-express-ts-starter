@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BusinessRuleError, ConflictError, NotFoundError } from '@/core/error'
 import { createTestDb } from '@/core/testing'
 import { createProjectModule } from '@/modules/project'
+import { TODO_MESSAGE } from './todo.const'
 import { createTodoRepository } from './todo.repository'
 import { createTodoService } from './todo.service'
 
@@ -66,6 +67,21 @@ describe('create', () => {
     const duplicate = service.create({ projectId: home.id, title: 'Buy milk' })
 
     await expect(duplicate).rejects.toBeInstanceOf(ConflictError)
+  })
+
+  it('T2: only one of two simultaneous creates gets the title', async () => {
+    const { service, home } = await setup()
+    const data = { projectId: home.id, title: 'Buy milk' }
+
+    const results = await Promise.allSettled([service.create(data), service.create(data)])
+
+    expect(results).toEqual([
+      expect.objectContaining({ status: 'fulfilled' }),
+      {
+        status: 'rejected',
+        reason: new ConflictError(TODO_MESSAGE.TITLE_TAKEN, { title: data.title }),
+      },
+    ])
   })
 
   it('T2: accepts a title another project already has', async () => {
