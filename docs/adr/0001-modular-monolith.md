@@ -1,6 +1,6 @@
 # ADR 0001: Modular monolith with pragmatic DDD
 
-- **Status:** accepted
+- **Status:** accepted; decision 4 changed by [ADR 0002](./0002-tables-in-core-database.md)
 - **Date:** 2026-12-21
 
 ## Context

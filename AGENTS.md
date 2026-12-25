@@ -16,29 +16,27 @@ REST API starter: **Node.js 26 (ESM) + Express 5 + TypeScript 6**, Zod (env + re
 src/
   core/        # mechanisms only, no module's rules (ARCHITECTURE §2, "the core test")
     config/    #   env.ts (load .env + Zod), options.ts (cors/helmet/rate-limit)
-    database/  #   the example DB: Database type, connection, createTables, withTransaction(db, work), connectionFor(db); knows no table
+    database/  #   the example DB: connection, tables.ts (every table's DDL), withTransaction(db, work), connectionFor(db)
     error/     #   AppError + domain errors (no Express: domain and services import these)
     events/    #   createEventBus<Events>(): typed in-process bus; each publishing module creates its own
     http/      #   Express middleware: validateRequest, requestLogger, notFoundHandler, errorHandler
     logger/    #   Winston (no Express)
     server/    #   startServer + graceful shutdown (onShutdown)
-    testing/   #   test-only helpers: createTestDb, requiredTestEnv (not built; lint bans it outside tests and `test-setup.ts`)
+    testing/   #   test-only helpers: createTestDb, requiredTestEnv (not built; lint bans it outside tests)
   modules/     # one folder per bounded context: project, todo, health, docs
   shared/      # pure building blocks: consts, types, utils (no imports from core/modules)
-  app.ts       # createApp(): tables + middleware + routes + errorHandler (no listen — tests import it)
+  app.ts       # createApp(): middleware + routes + errorHandler (no listen — tests import it)
   main.ts      # startServer(createApp(), env.PORT)
   routes.ts    # mounts every module router
-  tables.ts    # createAppTables(db): every module's tables, referenced first (app and tests)
-  test-setup.ts # Vitest setup file: hands createAppTables to createTestDb (not built)
 ```
 
 Imports flow one way: `app → modules → core → shared`. Between modules: only through the public API, only down the graph `todo → project`. Lint enforces it in `eslint.config.mjs`:
 
-| Files                       | Must NOT import                                                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `src/shared/**`             | `@/core`, any module, `@/app`, `@/routes`, `@/tables`, `@/main` (tests included)                                               |
-| `src/core/**`               | any module, `@/app`, `@/routes`, `@/tables`, `@/main` (tests included)                                                         |
-| a module's production files | another module's internals (`@/modules/<name>/*`), `@/app`, `@/routes`, `@/tables`, `@/main`; e2e tests may import `createApp` |
+| Files                       | Must NOT import                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `src/shared/**`             | `@/core`, any module, `@/app`, `@/routes`, `@/main` (tests included)                                               |
+| `src/core/**`               | any module, `@/app`, `@/routes`, `@/main` (tests included)                                                         |
+| a module's production files | another module's internals (`@/modules/<name>/*`), `@/app`, `@/routes`, `@/main`; e2e tests may import `createApp` |
 
 ### Inside a module
 
@@ -51,9 +49,9 @@ What each file does is in [ARCHITECTURE §3](./docs/ARCHITECTURE.md#3-inside-a-m
 | `todo.schema.ts`, `.controller`, `.routes`          | DB                                       |
 | `todo.model.ts`, `todo.events.ts`, `index.ts`       | —                                        |
 
-Every module file also may not import `@/app`, `@/routes`, `@/tables`, `@/main`. One `restrictModuleImports(files, ...bans)` line per layer in `eslint.config.mjs` holds the column. Don't `eslint-disable` it; move the code. "DB" = the connection and driver (`NO_DB`); a service may still `import type { TransactionRunner }`. `NO_DB` lists only what the starter uses: add your driver/ORM there when a project adopts one. Lint checks imports only, never a driver's API, so it doesn't change when the DB does.
+Every module file also may not import `@/app`, `@/routes`, `@/main`. One `restrictModuleImports(files, ...bans)` line per layer in `eslint.config.mjs` holds the column. Don't `eslint-disable` it; move the code. "DB" = the connection and driver (`NO_DB`); a service may still `import type { TransactionRunner }`. `NO_DB` lists only what the starter uses: add your driver/ORM there when a project adopts one. Lint checks imports only, never a driver's API, so it doesn't change when the DB does.
 
-- **Models live in their module** (`<module>.model.ts`): the table definition in whatever form the DB tool uses (here a DDL string; a Drizzle table, a Sequelize model, …) and the model type, both exported from the public API. The app creates the tables in one list, `src/tables.ts`: `createAppTables(db)` runs `createTables(db, PROJECT_TABLE, TODO_TABLE)`, a referenced table before the one referencing it, for the app DB and every test DB. Like `routes.ts`, it is the one place that knows every module; `core/database` and module `index.ts` files hold no list of tables, and no order hides in the order of imports. With migrations, the migration runner replaces it. Other modules import the model as `import type` through the owner's public API.
+- **Tables live in `core/database/tables.ts`, models in their module.** `tables.ts` holds every table's DDL in one list, a referenced table before the one referencing it; `createTables(db)` runs it for the app DB (`connection.ts`) and every test DB. It is structure only: no rule, no query, no import from a module ([ADR 0002](./docs/adr/0002-tables-in-core-database.md)). `<module>.model.ts` holds the model type, exported from the public API; other modules `import type` it. A new column changes both files. With migrations, they replace `tables.ts`.
 - **Domain** holds the rules a product owner would recognise, as plain functions over models: `toggle(todo) → TodoChanges`, `assertOpen(project)` throws `BusinessRuleError`. No DB, no clock/random unless passed in. If a service has an `if` that encodes a rule, move it here: the service loads what the rule needs and passes it in (`todoDomain.assertTitleFree(title, await todoRepo.findByTitle(title))`). The service imports it as a namespace, `import * as todoDomain from './todo.domain'`, so `todoDomain.toggle` never clashes with the service's own `toggle`.
 - **Repository** is one file, no port/adapter split: it is the only module file that changes with the DB tool. `create<Module>Repository(db: Database)` takes the connection (the app's or a test's) and runs every query on `connectionFor(db)`, so inside a `transaction(...)` it uses the open transaction without being told; a query on `db` itself would silently run outside it. The example wraps that as `prepare(query)` = `connectionFor(db).prepare(query)`; with an ORM it is `connectionFor(db).select()…` or `connectionFor(db).todo.findMany(…)`. Its type is `ReturnType<typeof ...>`. It maps rows to models (SQLite `done` 0/1 → boolean, text → `Date`) and keeps the row type private. Bind values with `?`, never interpolate SQL.
 - **A unique index backs every uniqueness rule**, and the repository maps its violation to the domain's error: `catch (error) { throw asNameConflict(error, name) }`, built on `isUniqueViolation` (`@/core/database`). Any other DB error passes through. The message sits in `<module>.const.ts`, shared by domain and repository. See `project.repository.ts`.
@@ -63,7 +61,7 @@ Every module file also may not import `@/app`, `@/routes`, `@/tables`, `@/main`.
 
 ### Across modules
 
-- **Public API only:** `import { projectService } from '@/modules/project'`, never `@/modules/project/*` (lint). `index.ts` exports the app instance's router, service (only if another module calls it) and bus, `create<Module>Module` (so other modules' tests can wire it on a test DB), the table definition (for `src/tables.ts`), and types. Never the repository or controller.
+- **Public API only:** `import { projectService } from '@/modules/project'`, never `@/modules/project/*` (lint). `index.ts` exports the app instance's router, service (only if another module calls it) and bus, `create<Module>Module` (so other modules' tests can wire it on a test DB), and types. Never the repository or controller.
 - **`create<Module>Module(db, deps)`** is the one place a module is wired: `export const { projectService, projectEvents, projectRouter } = createProjectModule(db)` for the app, `createProjectModule(createTestDb())` in a test. A module it depends on comes in as `deps` (`createTodoModule(db, { projectService, projectEvents })`), so tests and the app wire it the same way.
 - **Call down** for data or checks: `todo` calls `projectService.getOpenById(projectId)`; `project` never imports `todo`. Keep the graph in ARCHITECTURE §6 current when you add an edge.
 - **Notify up with events**: `project.events.ts` declares `type ProjectEvents = { 'project.deleted': { projectId: string } }` (a `type`, not an `interface`, so it fits the bus's map type); `project/index.ts` creates and exports `projectEvents = createEventBus<ProjectEvents>()` and passes it to its service, which publishes; `todo/index.ts` subscribes with one line of wiring, `projectEvents.subscribe('project.deleted', ({ projectId }) => todoService.removeByProject(projectId))`: the reaction is a use case in the subscriber's own service, never logic in `index.ts`. `project` never imports `todo`. Event names are `<module>.<past-tense>`, payloads hold ids/facts, not objects. `publish` awaits each subscriber in order and rejects if one throws.
@@ -145,7 +143,7 @@ It must keep 4 params (`error, req, res, _next`) — Express spots error middlew
 
 Start with a draft of `docs/modules/<module>.md` (model, numbered rules, public API, endpoints, its place in the graph of ARCHITECTURE §6) and wait for the owner's OK. Then copy `src/modules/todo/` and rename, working inside out:
 
-1. `model` (table + type) → 2. `type` → 3. `domain` → 4. `repository` → 5. `service` (+ `events` if it publishes) → 6. `schema` → 7. `controller` + `routes` → 8. `index.ts` (wire, subscribe, export the public API and the table DDL) → 9. add its table to `src/tables.ts` (after the tables it references) and mount its router in `src/routes.ts`.
+1. table in `core/database/tables.ts` (after the tables it references) + `model` (type) → 2. `type` → 3. `domain` → 4. `repository` → 5. `service` (+ `events` if it publishes) → 6. `schema` → 7. `controller` + `routes` → 8. `index.ts` (wire, subscribe, export the public API) → 9. mount its router in `src/routes.ts`.
 
 Then: messages in `SUCCESS`/`ERRORS` or `<module>.const.ts`; connections register cleanup with `onShutdown` where they're created. After the owner has tested by hand (Postman or `/docs`) and said OK, add tests (§6), bring the module doc and the graph in ARCHITECTURE §6 up to date, and add the OpenAPI path under `src/modules/docs/spec/paths/<module>/`, referenced from `openapi.yaml` (`npm run build` copies `spec/` into `dist/`).
 
@@ -156,7 +154,7 @@ The layers and what each proves: ARCHITECTURE §8. Node specifics:
 - **Tests come after the owner's OK**, as their own commit, never during the rounds. A module "looking done" is not an OK; the OK is all it takes, no separate request.
 - `<name>.test.ts` next to the file. One `describe` per export (e2e: per module API, e.g. `'todos API'`), one `it` per behavior, **named by outcome and prefixed with the rule id** when it covers one: `it('T3: refuses a todo for an archived project')`. Arrange / Act / Assert, no loops or branches in a test.
 - **Domain:** plain unit tests, no DB. Every rule and branch of `<module>.domain.ts`; this is where coverage should be highest.
-- **Real repository, fresh DB per test.** Repository, service and HTTP tests run the real `create<Module>Repository` against the production engine, isolated per test. No hand-written fake repository and no storage mocks: a fake re-implements the SQL, drifts from it, and can't catch what the DB enforces (unique, FK, types, transactions). Tests call `createTestDb()` from `@/core/testing`: a fresh DB with the app's schema, the same `createAppTables` as the app (`src/test-setup.ts` hands it over, so `core` still knows no table). Only `core/testing/db.ts` and `src/test-setup.ts` know the engine. It uses SQLite `:memory:` here, a convenience of SQLite, not the rule. For Postgres, MySQL, …, rewrite those two files only: a disposable real DB (Testcontainers locally, a service container in CI). Run migrations once in `globalSetup` (in place of `test-setup.ts`); isolate each test with a transaction rolled back in `afterEach` (wire the module on that test's client, `create<Module>Module(client)`, which is why repositories take the connection) or by truncating tables. Use one DB/schema per Vitest worker (`VITEST_POOL_ID`, 1-based since Vitest 5) so files can run in parallel. Don't substitute an emulator (e.g. `pg-mem`): it isn't Postgres.
+- **Real repository, fresh DB per test.** Repository, service and HTTP tests run the real `create<Module>Repository` against the production engine, isolated per test. No hand-written fake repository and no storage mocks: a fake re-implements the SQL, drifts from it, and can't catch what the DB enforces (unique, FK, types, transactions). Tests call `createTestDb()` from `@/core/testing`: a fresh DB with the app's schema, from the same `createTables` as the app. Only `core/testing/db.ts` knows the engine. It uses SQLite `:memory:` here, a convenience of SQLite, not the rule. For Postgres, MySQL, …, rewrite that file only: a disposable real DB (Testcontainers locally, a service container in CI). Run migrations once in `globalSetup`; isolate each test with a transaction rolled back in `afterEach` (wire the module on that test's client, `create<Module>Module(client)`, which is why repositories take the connection) or by truncating tables. Use one DB/schema per Vitest worker (`VITEST_POOL_ID`, 1-based since Vitest 5) so files can run in parallel. Don't substitute an emulator (e.g. `pg-mem`): it isn't Postgres.
 - **Other modules are real, not mocked.** A `todo` test wires `project` on the same fresh DB with `createProjectModule(db)` from its public API, and gets a fresh `projectEvents` bus with it, never the app's. Don't re-test `project`'s rules there; test that `todo` reacts to them.
 - **Stub only what the DB can't produce** (e.g. the driver throwing): a `vi.fn()` for that one method, inside that one test.
 - **Builders over raw SQL:** seed through the repository or service, or a builder with defaults (`makeProject({ archived: true })` in `project.domain.test.ts`), so a test shows only the values that matter. Move a builder to `<module>.fixture.ts` once a second test file needs it.
@@ -183,17 +181,17 @@ The layers and what each proves: ARCHITECTURE §8. Node specifics:
 
 SQLite in memory is the example. To use a real DB, raw SQL or any ORM (Prisma, Drizzle, Sequelize, Knex, …), change these files; domain, services, events, controllers and routes stay as they are:
 
-| File                                       | Becomes                                                                                        |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `core/database/open.ts`                    | your client or ORM instance; `type Database` names its type                                    |
-| `core/database/connection.ts`              | the app's connection from `env` (e.g. `DATABASE_URL`), closed in `onShutdown`                  |
-| `core/database/transaction.ts`             | `withTransaction` opens the tool's transaction and stores its handle; `connectionFor` finds it |
-| `core/database/unique.ts`                  | the engine's or ORM's duplicate error (Postgres `23505`, Prisma `P2002`)                       |
-| `core/database/tables.ts`, `src/tables.ts` | your migrations (SQL files, `drizzle-kit`, `prisma migrate`, `sequelize-cli`, …)               |
-| `core/testing/db.ts`, `src/test-setup.ts`  | a disposable real DB, migrated once in `globalSetup` (§6)                                      |
-| `<module>.model.ts`                        | the tool's table or model definition + the model type                                          |
-| `<module>.repository.ts`                   | queries on `connectionFor(db)` with the tool's API                                             |
-| `NO_DB` in `eslint.config.mjs`             | add the driver/ORM package                                                                     |
+| File                           | Becomes                                                                                                                           |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `core/database/open.ts`        | your client or ORM instance; `type Database` names its type                                                                       |
+| `core/database/connection.ts`  | the app's connection from `env` (e.g. `DATABASE_URL`), closed in `onShutdown`                                                     |
+| `core/database/transaction.ts` | `withTransaction` opens the tool's transaction and stores its handle; `connectionFor` finds it                                    |
+| `core/database/unique.ts`      | the engine's or ORM's duplicate error (Postgres `23505`, Prisma `P2002`)                                                          |
+| `core/database/tables.ts`      | your migrations (SQL files, `drizzle-kit`, `prisma migrate`, `sequelize-cli`, …)                                                  |
+| `core/testing/db.ts`           | a disposable real DB, migrated once in `globalSetup` (§6)                                                                         |
+| `<module>.model.ts`            | the model type; the table object too, if the ORM defines tables in code (Drizzle, Sequelize) and its migration tool collects them |
+| `<module>.repository.ts`       | queries on `connectionFor(db)` with the tool's API                                                                                |
+| `NO_DB` in `eslint.config.mjs` | add the driver/ORM package                                                                                                        |
 
 - **Transactions:** when the tool hands you a transaction (`db.transaction((tx) => …)` in Drizzle and Knex, `$transaction((tx) => …)` in Prisma, a `pg` client after `BEGIN`), run `work` inside it under the same `AsyncLocalStorage`: `openTransaction.run({ db, tx }, work)`. Sequelize can carry its own (`useCLS`) or use the same wrapper.
 - **Relations between modules' tables** (Drizzle `.references(...)`, Sequelize `belongsTo`, a Prisma relation) point **down** the module graph, like the FK they map: the higher module imports the lower one's table from its public API. If the tool wants both sides (Prisma's back-relation field), keep the FK in the migration instead of declaring the relation, so the lower module never names the higher one.

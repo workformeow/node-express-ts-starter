@@ -14,7 +14,7 @@ New here? Run the app with [Getting Started](#getting-started), then read the fi
 | 2   | [`docs/modules/`](./docs/modules/)                                 | Each module's model, numbered rules (`P1`, `T3`, …), public API and endpoints      | Next to the code; start with [`todo`](./docs/modules/todo.md), the reference module |
 | 3   | [`AGENTS.md`](./AGENTS.md)                                         | Node/TypeScript rules, the recipe for a new module, testing, swapping the database | Before writing code (AI assistants: always)                                         |
 |     | [`CONTRIBUTING.md`](./CONTRIBUTING.md)                             | How a change goes from idea to merge: workflow, branch names, commits              | Before starting a change                                                            |
-|     | [`docs/adr/0001`](./docs/adr/0001-modular-monolith.md)             | Why a modular monolith with pragmatic DDD, and what was rejected                   | When you ask "why not …?"                                                           |
+|     | [`docs/adr/`](./docs/adr/)                                         | The decisions behind the design, and what was rejected                             | When you ask "why not …?"                                                           |
 |     | [`docs/UPDATING-DEPENDENCIES.md`](./docs/UPDATING-DEPENDENCIES.md) | Steps to update npm packages safely                                                | When updating packages                                                              |
 
 ## Getting Started
@@ -134,8 +134,6 @@ src/
   app.ts        createApp(): middleware + routes + error handler
   main.ts       entry point: startServer
   routes.ts     mounts every module router
-  tables.ts     creates every module's tables, referenced first (app and test DBs)
-  test-setup.ts Vitest setup: gives test DBs the app's tables
 ```
 
 ## Contributing
