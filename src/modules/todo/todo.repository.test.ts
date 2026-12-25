@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { ConflictError } from '@/core/error'
 import { createTestDb } from '@/core/testing'
 import { createProjectModule } from '@/modules/project'
 import { createTodoRepository } from './todo.repository'
@@ -68,6 +69,18 @@ describe('createTodoRepository', () => {
 
     await expect(repo.findByTitle(home.id, 'Buy milk')).resolves.toEqual(todo)
     await expect(repo.findByTitle(work.id, 'Buy milk')).resolves.toBeNull()
+  })
+
+  it('T2: the unique index refuses a duplicate title on create and update', async () => {
+    const { repo, home } = await setup()
+    await repo.create({ projectId: home.id, title: 'Buy milk' })
+    const rent = await repo.create({ projectId: home.id, title: 'Pay rent' })
+
+    const create = repo.create({ projectId: home.id, title: 'Buy milk' })
+    const update = repo.update(rent.id, { title: 'Buy milk' })
+
+    await expect(create).rejects.toBeInstanceOf(ConflictError)
+    await expect(update).rejects.toBeInstanceOf(ConflictError)
   })
 
   it('returns null when no todo matches by id', async () => {

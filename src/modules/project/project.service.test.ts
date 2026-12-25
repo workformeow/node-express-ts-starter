@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { BusinessRuleError, ConflictError, NotFoundError } from '@/core/error'
 import { createTestDb } from '@/core/testing'
 import { createProjectModule } from './index'
+import { PROJECT_MESSAGE } from './project.const'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
@@ -28,6 +29,25 @@ describe('create', () => {
     await service.create({ name: 'Home' })
 
     await expect(service.create({ name: 'HOME' })).rejects.toBeInstanceOf(ConflictError)
+  })
+})
+
+describe('concurrent writes', () => {
+  it('P2: only one of two simultaneous creates gets the name', async () => {
+    const { service } = setup()
+
+    const results = await Promise.allSettled([
+      service.create({ name: 'Home' }),
+      service.create({ name: 'home' }),
+    ])
+
+    expect(results).toEqual([
+      expect.objectContaining({ status: 'fulfilled' }),
+      {
+        status: 'rejected',
+        reason: new ConflictError(PROJECT_MESSAGE.NAME_TAKEN, { name: 'home' }),
+      },
+    ])
   })
 })
 
