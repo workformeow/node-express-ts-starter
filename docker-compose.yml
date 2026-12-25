@@ -5,6 +5,7 @@ services:
     image: node-starter
     container_name: node-starter
     restart: on-failure:3
+    stop_grace_period: 15s # longer than SHUTDOWN_TIMEOUT_MS, so the app exits before Docker kills it
     env_file:
       - path: .env
         required: false # run without .env

@@ -145,7 +145,7 @@ Start with a draft of `docs/modules/<module>.md` (model, numbered rules, public 
 
 1. table in `core/database/tables.ts` (after the tables it references) + `model` (types) → 2. `domain` → 3. `repository` → 4. `service` (+ `events` if it publishes) → 5. `schema` → 6. `controller` + `routes` → 7. `index.ts` (wire, subscribe, export the public API) → 8. mount its router in `src/routes.ts`.
 
-Then: messages in `SUCCESS`/`ERRORS` or `<module>.const.ts`; connections register cleanup with `onShutdown` where they're created (it runs after open requests finish). After the owner has tested by hand (Postman or `/docs`) and said OK, add tests (§6), bring the module doc and the graph in ARCHITECTURE §6 up to date, and add the OpenAPI path under `src/modules/docs/spec/paths/<module>/`, referenced from `openapi.yaml` (`npm run build` copies `spec/` into `dist/`).
+Then: messages in `SUCCESS`/`ERRORS` or `<module>.const.ts`; connections register cleanup with `onShutdown` where they're created (it runs after open requests finish; their keep-alive sockets close with the last response). After the owner has tested by hand (Postman or `/docs`) and said OK, add tests (§6), bring the module doc and the graph in ARCHITECTURE §6 up to date, and add the OpenAPI path under `src/modules/docs/spec/paths/<module>/`, referenced from `openapi.yaml` (`npm run build` copies `spec/` into `dist/`).
 
 ## 6. Testing (Vitest)
 
