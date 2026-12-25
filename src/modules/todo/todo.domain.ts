@@ -1,7 +1,6 @@
 import { ConflictError } from '@/core/error'
 import { TODO_MESSAGE } from './todo.const'
-import type { Todo } from './todo.model'
-import type { TodoChanges } from './todo.type'
+import type { Todo, TodoChanges } from './todo.model'
 
 // T2: ('Buy milk', null) → ok; ('Buy milk', todo titled 'Buy milk') → ConflictError
 export const assertTitleFree = (title: string, match: Todo | null) => {

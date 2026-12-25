@@ -3,8 +3,7 @@ import { connectionFor, isUniqueViolation } from '@/core/database'
 import type { Database } from '@/core/database'
 import { ConflictError } from '@/core/error'
 import { TODO_MESSAGE } from './todo.const'
-import type { Todo } from './todo.model'
-import type { NewTodo, TodoChanges, TodoFilter } from './todo.type'
+import type { NewTodo, Todo, TodoChanges, TodoFilter } from './todo.model'
 
 type TodoRow = {
   id: string

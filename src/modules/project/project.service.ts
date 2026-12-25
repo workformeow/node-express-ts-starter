@@ -3,9 +3,8 @@ import { NotFoundError } from '@/core/error'
 import type { EventBus } from '@/core/events'
 import * as projectDomain from './project.domain'
 import type { ProjectEvents } from './project.events'
-import type { Project } from './project.model'
+import type { NewProject, Project } from './project.model'
 import type { ProjectRepository } from './project.repository'
-import type { NewProject } from './project.type'
 
 export interface ProjectServiceDeps {
   projectRepo: ProjectRepository

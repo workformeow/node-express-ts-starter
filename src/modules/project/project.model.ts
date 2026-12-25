@@ -5,3 +5,6 @@ export interface Project {
   archived: boolean
   createdAt: Date
 }
+
+export type NewProject = Pick<Project, 'name'>
+export type ProjectChanges = Partial<Pick<Project, 'name' | 'archived'>>

@@ -1,7 +1,6 @@
 import { BusinessRuleError, ConflictError } from '@/core/error'
 import { PROJECT_MESSAGE } from './project.const'
-import type { Project } from './project.model'
-import type { ProjectChanges } from './project.type'
+import type { Project, ProjectChanges } from './project.model'
 
 // P2: ('Home', null) → ok; ('Home', project 'home') → ConflictError, unless that project is ownId
 export const assertNameFree = (name: string, match: Project | null, ownId?: string) => {
