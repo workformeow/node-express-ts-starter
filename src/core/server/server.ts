@@ -1,13 +1,14 @@
 import { env } from '@/core/config'
 import { logger } from '@/core/logger'
 import type { Express } from 'express'
-import type { Server } from 'node:http'
+import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 
 let serverInstance: Server | null = null
 let isShuttingDown = false
 
 export const startServer = (app: Express, port: number) => {
   serverInstance = app.listen(port, () => logger.info(`Server listening at ${env.BASE_URL}`))
+  serverInstance.on('request', closeSocketOnShutdown)
 
   process.on('unhandledRejection', handleFatalError)
   process.on('uncaughtException', handleFatalError)
@@ -16,6 +17,13 @@ export const startServer = (app: Express, port: number) => {
   // otherwise land in `exitCode` and make process.exit() throw ERR_INVALID_ARG_TYPE.
   process.on('SIGTERM', () => void shutdown())
   process.on('SIGINT', () => void shutdown())
+}
+
+// Keep-alive would hold the socket, and the shutdown, for seconds after the last response
+const closeSocketOnShutdown = (req: IncomingMessage, res: ServerResponse) => {
+  res.on('finish', () => {
+    if (isShuttingDown) req.socket.destroySoon()
+  })
 }
 
 const handleFatalError = (error: unknown) => {
