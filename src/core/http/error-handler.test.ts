@@ -64,6 +64,14 @@ describe('errorHandler', () => {
     expect(payload.message).toBe(ERRORS.INVALID_JSON_BODY)
   })
 
+  it('keeps a URIError from our own code a 500', () => {
+    const { res, status } = makeRes()
+
+    errorHandler(new URIError('URI malformed'), req, res, next)
+
+    expect(status).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR)
+  })
+
   it('logs a 4xx as warn with metadata and request info', () => {
     const log = vi.spyOn(logger, 'log')
     const { res } = makeRes()
