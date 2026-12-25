@@ -72,6 +72,7 @@ Rules:
 - **Domain is pure.** No DB, no HTTP, no clock or random unless passed in. It is where the rules a product owner would recognise live, so it is tested without a DB.
 - **Service orchestrates, it does not decide.** If a service has an `if` that encodes a business rule, move the rule to the domain and call it.
 - **Not found is not an error below the service.** Repository returns `null`/`false`; the service throws `NotFoundError`.
+- **A uniqueness rule needs both a check and a unique index.** The domain check gives the clear error; the index stops two simultaneous requests that both passed it. The repository turns that violation into the same `Conflict` error, so the client never sees a 500.
 - **Business layers (`type`, `domain`, `service`) know no HTTP**: no framework, no status codes. They throw domain errors; one error handler maps them to HTTP.
 - A module with no rules or storage (`health`) is just routes + controller.
 
