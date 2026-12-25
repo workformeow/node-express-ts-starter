@@ -11,6 +11,5 @@ export default defineConfig({
   test: {
     environment: 'node',
     env: requiredTestEnv,
-    setupFiles: ['./src/test-setup.ts'],
   },
 })

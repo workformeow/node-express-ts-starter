@@ -1,10 +1,4 @@
-export const PROJECT_TABLE = `CREATE TABLE IF NOT EXISTS projects (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE COLLATE NOCASE, -- backs P2
-  archived INTEGER NOT NULL DEFAULT 0,
-  createdAt TEXT NOT NULL
-)`
-
+// Table: projects, in core/database/tables.ts
 export interface Project {
   id: string
   name: string
