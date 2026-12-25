@@ -10,7 +10,7 @@ const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 // todo wired on a fresh DB with the real project module (no mocks)
 const setup = async () => {
-  const db = createTestDb()
+  const db = await createTestDb()
   const { projectService } = createProjectModule(db)
   const home = await projectService.create({ name: 'Home' })
   const service = createTodoService({ todoRepo: createTodoRepository(db), projectService })

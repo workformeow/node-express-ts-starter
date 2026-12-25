@@ -5,8 +5,8 @@ import { isUniqueViolation } from './unique'
 const ITEMS = 'CREATE TABLE items (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE)'
 
 // A DB holding ('i1', 'Milk'); returns what inserting (id, name) throws
-const insertError = (id: string, name: string | null): unknown => {
-  const db = createTestDb()
+const insertError = async (id: string, name: string | null): Promise<unknown> => {
+  const db = await createTestDb()
   db.exec(ITEMS)
   const insert = db.prepare('INSERT INTO items (id, name) VALUES (?, ?)')
   insert.run('i1', 'Milk')
@@ -18,12 +18,12 @@ const insertError = (id: string, name: string | null): unknown => {
 }
 
 describe('isUniqueViolation', () => {
-  it('is true for a duplicate in a UNIQUE column', () => {
-    expect(isUniqueViolation(insertError('i2', 'Milk'))).toBe(true)
+  it('is true for a duplicate in a UNIQUE column', async () => {
+    expect(isUniqueViolation(await insertError('i2', 'Milk'))).toBe(true)
   })
 
-  it('is false for another constraint', () => {
-    const error = insertError('i2', null)
+  it('is false for another constraint', async () => {
+    const error = await insertError('i2', null)
 
     expect(error).toBeInstanceOf(Error)
     expect(isUniqueViolation(error)).toBe(false)

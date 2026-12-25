@@ -10,7 +10,7 @@ const MISSING_ID = 'missing-id'
 
 // A repo on a fresh DB, plus two projects to file todos under
 const setup = async () => {
-  const db = createTestDb()
+  const db = await createTestDb()
   const { projectService } = createProjectModule(db)
   const home = await projectService.create({ name: 'Home' })
   const work = await projectService.create({ name: 'Work' })
@@ -143,7 +143,7 @@ describe('createTodoRepository', () => {
     const { repo } = await setup()
 
     await expect(repo.create({ projectId: MISSING_ID, title: 'Orphan' })).rejects.toThrow(
-      /FOREIGN KEY/
+      /foreign key/i
     )
   })
 

@@ -5,7 +5,7 @@ import { createTodoModule } from './index'
 import { createTodoRepository } from './todo.repository'
 
 const setup = async () => {
-  const db = createTestDb()
+  const db = await createTestDb()
   const project = createProjectModule(db)
   const home = await project.projectService.create({ name: 'Home' })
   const work = await project.projectService.create({ name: 'Work' })
@@ -30,7 +30,7 @@ describe('createTodoModule', () => {
     const { project, home, todoRepo } = await setup() // createTodoModule never called
     await todoRepo.create({ projectId: home.id, title: 'Buy milk' })
 
-    await expect(project.projectService.remove(home.id)).rejects.toThrow(/FOREIGN KEY/)
+    await expect(project.projectService.remove(home.id)).rejects.toThrow(/foreign key/i)
     await expect(project.projectService.getById(home.id)).resolves.toMatchObject({ name: 'Home' })
     await expect(todoRepo.findAll()).resolves.toHaveLength(1)
   })

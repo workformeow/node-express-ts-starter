@@ -7,8 +7,8 @@ const PARENTS = 'CREATE TABLE parents (id TEXT PRIMARY KEY)'
 const CHILDREN = 'CREATE TABLE children (id TEXT PRIMARY KEY, parentId TEXT NOT NULL)'
 
 // The app's tables plus these test-only ones
-const testDbWith = (...tables: string[]) => {
-  const db = createTestDb()
+const testDbWith = async (...tables: string[]) => {
+  const db = await createTestDb()
   db.exec(tables.join(';'))
   return db
 }
@@ -25,7 +25,7 @@ const countChildren = (db: Database) =>
 
 describe('withTransaction', () => {
   it('commits the work and returns its result', async () => {
-    const db = testDbWith(PARENTS)
+    const db = await testDbWith(PARENTS)
 
     const result = await withTransaction(db, async () => {
       addParent(db, 'p1')
@@ -38,7 +38,7 @@ describe('withTransaction', () => {
   })
 
   it('rolls back every table and rethrows when the work throws', async () => {
-    const db = testDbWith(PARENTS, CHILDREN)
+    const db = await testDbWith(PARENTS, CHILDREN)
     addParent(db, 'p1')
     addChild(db, 'c1', 'p1')
 
@@ -54,7 +54,7 @@ describe('withTransaction', () => {
   })
 
   it('joins an open transaction, so the outer one decides', async () => {
-    const db = testDbWith(PARENTS)
+    const db = await testDbWith(PARENTS)
 
     const outer = withTransaction(db, async () => {
       await withTransaction(db, async () => void addParent(db, 'p1'))
@@ -67,15 +67,15 @@ describe('withTransaction', () => {
 })
 
 describe('connectionFor', () => {
-  it('returns the db itself outside a transaction', () => {
-    const db = createTestDb()
+  it('returns the db itself outside a transaction', async () => {
+    const db = await createTestDb()
 
     expect(connectionFor(db)).toBe(db)
   })
 
   it("leaves another db alone while one db's transaction is open", async () => {
-    const db = createTestDb()
-    const other = createTestDb()
+    const db = await createTestDb()
+    const other = await createTestDb()
 
     const seen = await withTransaction(db, async () => connectionFor(other))
 
